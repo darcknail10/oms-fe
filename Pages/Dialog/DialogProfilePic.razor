@@ -1,0 +1,204 @@
+﻿@using System.Net.Http.Headers
+@using System.IO
+@using OMS_WASM.DTO
+@using OMS_WASM.Services.ProfilePic
+@inject HttpClient Http
+@inject IProfilePicService _profService
+<MudDialog>
+    <DialogContent>
+        <MudGrid Justify="Justify.Center">
+            <MudItem xs="12" md="12" Class="my-auto">
+                <MudText Align="Align.Center" Color="Color.Error" Typo="Typo.body1">Update Profile Picture</MudText>
+            </MudItem>
+            <MudItem md="6" sm="6" xs="12">
+                <InputFile id="fileInput" OnChange="UploadFiles" hidden multiple accept=".jpg, .jpeg, .png" />
+                <MudButton FullWidth="true"
+                           HtmlTag="label"
+                           Variant="Variant.Filled"
+                           StartIcon="@Icons.Material.Filled.CloudUpload"
+                           Style="background-color: #275228; color: white; height: 62px;"
+                           for="fileInput">
+                    Upload Image
+                </MudButton>
+            </MudItem>
+            <MudItem md="6" sm="6" xs="12">
+                <MudButton StartIcon="@Icons.Material.Filled.Close" OnClick="Close" FullWidth="true" Variant="Variant.Filled" Color="Color.Warning" Size="Size.Large" Style="background-color: #275228; color: white; height: 62px;">Close</MudButton>
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                @*<MudButton Color="Color.Primary" OnClick="LoadImageFromByteArray">Load Image</MudButton>*@
+                @if (imagePngDataURL == "")
+                {
+                    <img src="images/blankimages.jpg" alt="chh-logo" class="align-center img-fluid" width="300" style='width: 100%; margin-left: auto; margin-right: auto;' />
+                }
+                else
+                {
+                    <img src="@imagePngDataURL" alt="chh-logo" class="align-center img-fluid" width="300" style='width: 100%; margin-left: auto; margin-right: auto;' />
+                }
+            </MudItem>
+
+
+        </MudGrid>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    void Close() => MudDialog.Close(DialogResult.Ok(true));
+
+    //for picture upload
+    IList<IBrowserFile> files = new List<IBrowserFile>();
+    private int maxAllowedFiles = int.MaxValue;
+    private long maxFileSize = long.MaxValue;
+    private List<string> fileNames = new();
+    private List<UploadResultDto> uploadresults = new();
+
+    string imagePngDataURL = "";
+
+    string user_created = "";
+    string user_role = "";
+    string site = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var localval = await _localStorage.GetItemAsync<LoginDto>("User");
+            user_created = localval.username;
+            user_role = localval.role;
+            site = localval.site;
+            //Snackbar.Add(site, Severity.Normal);
+
+            StateHasChanged();
+            await LoadImageFromByteArray();
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    private async Task LoadImageFromByteArray()
+    {
+        try
+        {
+            var filebytez = await _profService.LoadImage(user_created);
+            // var imageSrc = Convert.ToBase64String(filebytez.FileByteArray);
+            // imagePngDataURL = string.Format("data:" + filebytez.ContentType + ";base64,{0}", imageSrc);
+            imagePngDataURL = filebytez.Base64string ?? "";
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+
+        }
+
+    }
+
+    private async Task UploadFiles(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            bool? mboxresult = await DialogService.ShowMessageBox("Upload picture", "Do you want to upload and update your profile picture?", noText: "NO", yesText: "YES");
+            if (mboxresult.Equals(true))
+            {
+                using var content = new MultipartFormDataContent();
+                string imageDate = "";
+                UploadResultDto uploadres = new UploadResultDto();
+                foreach (var file in e.GetMultipleFiles(maxAllowedFiles))
+                {
+                    var format = file.ContentType;
+                    //To Resize Image
+                    //var resizedImage = await file.RequestImageFileAsync(file.ContentType, 200, 200);
+
+                    var buffer = new byte[file.Size];
+
+                    await file.OpenReadStream().ReadAsync(buffer);
+
+                    imageDate = $"data:{format};base64,{Convert.ToBase64String(buffer)}";
+
+                    string bs64 = Convert.ToBase64String(buffer, 0, buffer.Length);
+                    uploadres = new UploadResultDto();
+
+                    uploadres.UserID = user_created;
+                    uploadres.Status = "A";
+                    uploadres.FileName = file.Name;
+                    uploadres.StoredFileName = Path.GetRandomFileName();
+                    uploadres.ContentType = format;
+                    uploadres.ImageBase64string = imageDate;
+                    uploadres.Base64string = bs64;
+                }
+                var response = await _profService.UploadUserImage(uploadres);
+                if(response == null)
+                {
+                    Console.WriteLine("No response");
+                }
+                else
+                {
+                    imagePngDataURL = imageDate;
+                }
+            }
+            else
+            {
+                imagePngDataURL = "";
+            }
+        }
+        catch (Exception ex)
+        {
+            imagePngDataURL = "";
+            Snackbar.Add("Error uploading photos!", Severity.Error);
+        }
+        StateHasChanged();
+    }
+
+    private async Task UploadFilesBackup(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            bool? mboxresult = await DialogService.ShowMessageBox("Upload picture", "Do you want to upload and update your profile picture?", noText: "NO", yesText: "YES");
+            if (mboxresult.Equals(true))
+            {
+                using var content = new MultipartFormDataContent();
+
+
+                //string filenames = "";
+                foreach (var file in e.GetMultipleFiles(maxAllowedFiles))
+                {
+                    //filenames += file.Name + "\n";
+                    //files.Add(file);
+                    var fileContent = new StreamContent(file.OpenReadStream(maxFileSize));
+                    fileContent.Headers.ContentType = new MediaTypeHeaderValue(file.ContentType);
+                    fileNames.Add(file.Name);
+                    content.Add(
+                        content: fileContent,
+                        name: "\"files\"",
+                        fileName: file.Name);
+
+                    //file.
+                }
+
+
+                //var path = Path.Combine(_env.ContentRootPath, "uploads", updresult.StoredFileName);
+                //filebytez.FileByteArray = System.IO.File.ReadAllBytes(path);
+
+                var response = await Http.PostAsync("/api/ProfilePic?userid=" + user_created, content);
+
+
+                StateHasChanged();
+                await LoadImageFromByteArray();
+            }
+            else
+            {
+
+            }
+
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+
+    }
+
+}

@@ -1,0 +1,137 @@
+﻿@using OMS_WASM.DTO
+<MudNavMenu Class="mudblazor-navmenu">
+@*    <img src="images/CHH-Logo-circle.png" alt="chh-logo" class="align-center img-fluid" width="500" style='width: 50%; margin-left: auto; margin-right: auto;' /> *@
+  <div class="docs-nav-fader"></div> 
+    
+
+    @if (user_created.Length > 0)
+    {
+        @if (user_role.Equals("ORDERLYADMIN") || user_role.Equals("ORDERLY"))
+        {
+            <MudNavGroup Title="Request" Icon="@Icons.Material.Filled.Dashboard" Expanded="true">
+                <MudNavLink Icon="@Icons.Material.Filled.PendingActions" OnClick="(() => HandeClicK(navall))">In Progress</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.Done" OnClick="(() => HandeClicKTransported(navall))">Transported</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.CancelPresentation" OnClick="(() => HandeClicKCancelled(navall))">Cancelled</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.AllInbox" OnClick="(() => HandeClickAll(navall))">Overall</MudNavLink>
+            </MudNavGroup>
+            <MudNavLink Href="/reportdashboard" Icon="@Icons.Material.Filled.PieChart">Reports</MudNavLink>
+        }
+        else
+        {
+            <MudNavGroup Title="Outgoing" Icon="@Icons.Material.Filled.Outbound" Expanded="true">
+                <MudNavLink Icon="@Icons.Material.Filled.PendingActions" OnClick="(() => HandeClicK(navfrom))">In Progress</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.Done" OnClick="(() => HandeClicKTransported(navfrom))">Transported</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.CancelPresentation" OnClick="(() => HandeClicKCancelled(navfrom))">Cancelled</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.AllInbox" OnClick="(() => HandeClickAll(navfrom))">Overall</MudNavLink>
+            </MudNavGroup>
+            <MudNavGroup Title="Incoming" Icon="@Icons.Material.Filled.Upcoming" Expanded="true">
+                <MudNavLink Icon="@Icons.Material.Filled.PendingActions" OnClick="(() => HandeClicK(navto))">In Progress</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.Done" OnClick="(() => HandeClicKTransported(navto))">Transported</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.CancelPresentation" OnClick="(() => HandeClicKCancelled(navto))">Cancelled</MudNavLink>
+                <MudNavLink Icon="@Icons.Material.Filled.AllInbox" OnClick="(() => HandeClickAll(navto))">Overall</MudNavLink>
+            </MudNavGroup>
+        }
+
+    }
+    else
+    {
+        <MudNavLink style="color:#275228" Href="/loginpage" Icon="@Icons.Material.Filled.Login">Login</MudNavLink>
+    }
+</MudNavMenu>
+
+
+@code {
+    private bool collapseNavMenu = false;
+    string user_created = "";
+    string user_role = "";
+    private string navall = "ALL";
+    private string navfrom = "FROM";
+    private string navto = "TO";
+    private string? NavMenuCssClass => collapseNavMenu ? "collapse" : null;
+
+    private void ToggleNavMenu()
+    {
+        collapseNavMenu = !collapseNavMenu;
+    }
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var localval = await _localStorage.GetItemAsync<LoginDto>("User");
+            if (localval is not null)
+            {
+                if (localval.username == null)
+                {
+
+                }
+                else
+                {
+                    user_created = localval.username;
+                    user_role = localval.role;
+                }
+            }
+        }
+        catch (Exception exception)
+        {
+            Console.WriteLine(exception.ToString());
+        }
+    }
+
+    private void HandeClicK(string indicator)
+    {
+        if (user_role.Equals("ORDERLYADMIN") || user_role.Equals("ORDERLY"))
+        {
+            Navigation.NavigateTo("dispreq/pending", true);
+            StateHasChanged();
+        }
+        else
+        {
+            Navigation.NavigateTo("dispreq/pending:" + indicator, true);
+            StateHasChanged();
+        }
+
+    }
+
+    private void HandeClicKTransported(string indicator)
+    {
+        if (user_role.Equals("ORDERLYADMIN") || user_role.Equals("ORDERLY"))
+        {
+            Navigation.NavigateTo("dispreq/transported", true);
+            StateHasChanged();
+        }
+        else
+        {
+            Navigation.NavigateTo("dispreq/transported:" + indicator, true);
+            StateHasChanged();
+        }
+    }
+
+    private void HandeClicKCancelled(string indicator)
+    {
+        if (user_role.Equals("ORDERLYADMIN") || user_role.Equals("ORDERLY"))
+        {
+            Navigation.NavigateTo("dispreq/cancelled", true);
+            StateHasChanged();
+        }
+        else
+        {
+            Navigation.NavigateTo("dispreq/cancelled:" + indicator, true);
+            StateHasChanged();
+        }
+    }
+
+    private void HandeClickAll(string indicator)
+    {
+        if (user_role.Equals("ORDERLYADMIN") || user_role.Equals("ORDERLY"))
+        {
+            Navigation.NavigateTo("dispreq/all", true);
+            StateHasChanged();
+        }
+        else
+        {
+            Navigation.NavigateTo("dispreq/all:" + indicator, true);
+            StateHasChanged();
+        }
+
+    }
+}

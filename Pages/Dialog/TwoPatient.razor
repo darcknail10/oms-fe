@@ -1,0 +1,70 @@
+﻿@using OMS_WASM.Enum
+<MudDialog>
+    <DialogContent>
+        <MudGrid Spacing="1">
+            <MudItem md="12" sm="12" xs="12">
+                <MudText Color="Color.Dark" Typo="Typo.subtitle1">2PxID Confirmation</MudText>
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                <MudCheckBox T="string" @bind-Checked="@chkPatName" Label=@Pat_Name></MudCheckBox>
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                <MudCheckBox T="string" @bind-Checked="@chkDob" Label=@Pat_Bday></MudCheckBox>
+            </MudItem>
+            <MudItem md="6" sm="6" xs="6">
+                <MudButton Variant="Variant.Filled" OnClick="Close" FullWidth="true" Color="Color.Warning">Close</MudButton>
+            </MudItem>
+            <MudItem md="6" sm="6" xs="6">
+                <MudButton Variant="Variant.Filled" OnClick="ShowBtnPress" FullWidth="true" Style=@CHHBGColors.Primary_1_bg_and_forecolor>Confirm</MudButton>
+            </MudItem>
+
+        </MudGrid>
+
+
+    </DialogContent>
+    <DialogActions>
+        @*<MudButton Color="Color.Primary" OnClick="Close">Ok</MudButton>*@
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    [Parameter] public string dataparam { get; set; }
+
+    public string Pat_Name { get; set; }
+    public string Pat_Bday { get; set; }
+    public bool chkPatName { get; set; } = false;
+    public bool chkDob { get; set; } = false;
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    void Close() => MudDialog.Close(DialogResult.Ok(true));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            List<string> listdata = new List<string>();
+            listdata = dataparam.Split("(:)").ToList();
+            Pat_Name = listdata.First();
+            Pat_Bday = Convert.ToDateTime(listdata.Last()).ToString("MMMM dd yyyy");
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    private void ShowBtnPress()
+    {
+        if (chkPatName.Equals(true) && chkDob.Equals(true))
+        {
+            Snackbar.Add("Two Patient Identification successfully perform.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok("VALIDATED"));
+        }
+        else
+        {
+            Snackbar.Add("Please review the checkbox to proceed.", Severity.Warning);
+        }
+    }
+
+}

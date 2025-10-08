@@ -1,0 +1,81 @@
+﻿@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+@using OMS_WASM.Services.Login
+@inject ILoginService _loginService
+<MudDialog>
+    <DialogContent>
+        <MudGrid Justify="Justify.Center">
+            <MudItem xs="12" md="12" Class="my-auto">
+                <MudText Align="Align.Center" Color="Color.Error" Typo="Typo.body2">@dtologin.header</MudText>
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                <MudTextField @bind-Value="@Username" Label="Username" ReadOnly="false" />
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                <MudTextField @bind-Value="@Password" Label="Password" ReadOnly="false" InputType="InputType.Password" />
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                <MudCheckBox T="string" @bind-Checked="@wPermissionHandoff" Label=@dtologin.msg_chkbox></MudCheckBox>
+            </MudItem>
+            <MudItem md="6" sm="6" xs="6">
+                <MudButton Variant="Variant.Filled" OnClick="Close" FullWidth="true" Color="Color.Warning">Close</MudButton>
+            </MudItem>
+            <MudItem md="6" sm="6" xs="6">
+                <MudButton Variant="Variant.Filled" OnClick="ShowBtnPress" FullWidth="true" Style=@CHHBGColors.Primary_1_bg_and_forecolor>Confirm</MudButton>
+            </MudItem>
+
+        </MudGrid>
+
+
+    </DialogContent>
+    <DialogActions>
+        @*<MudButton Color="Color.Primary" OnClick="Close">Ok</MudButton>*@
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    [Parameter] public LoginDialogDto dtologin { get; set; }
+
+    public string Username { get; set; }
+    public string Password { get; set; }
+
+    public bool wPermissionHandoff { get; set; } = false;
+
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    void Close() => MudDialog.Close(DialogResult.Ok(true));
+
+    private async Task ShowBtnPress()
+    {
+        try
+        {
+            if (wPermissionHandoff.Equals(true))
+            {
+                List<LoginDto> listlogin = new List<LoginDto>();
+                listlogin = await _loginService.GetListUsers(Username.ToUpper());
+                if (listlogin.Count > 0)
+                {
+                    MudDialog.Close(DialogResult.Ok(Username));
+                }
+                else
+                {
+                    Snackbar.Add("Invalid login credentials! ", Severity.Error);
+                }
+
+
+
+            }
+            else
+            {
+                Snackbar.Add("Please tick the accept checkbox.", Severity.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Error : " + ex.ToString(), Severity.Error);
+        }
+        //In a real world scenario this bool would probably be a service to delete the item from api/database
+    }
+
+}

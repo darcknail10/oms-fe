@@ -1,0 +1,43 @@
+﻿@page "/"
+@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+@inject NavigationManager Navigation
+
+@*<h1>Orderly Management System (OMS)</h1>*@
+
+@*<SurveyPrompt Title="How is Blazor working for you?" />*@
+
+
+@code {
+    string user_created = "ADMIN";
+    string user_role = "";
+    string site = "M";
+
+    protected override async Task OnInitializedAsync()
+    {
+        //NavManager.NavigateTo("/loginpage");
+
+        try
+        {
+            var localval = await _localStorage.GetItemAsync<LoginDto>("User");
+            user_created = localval.username;
+            user_role = localval.role;
+            site = localval.site;
+            if (user_role.Equals(EnumUserRole.USERADMIN) || user_role.Equals(EnumUserRole.USERNORMAL))
+            {
+                Navigation.NavigateTo("/dispreq/pending", forceLoad: true);
+                StateHasChanged();
+            }
+            else
+            {
+                Navigation.NavigateTo("/dispreq/pending:FROM", forceLoad: true);
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+            Navigation.NavigateTo("/loginpage", forceLoad: true);
+            StateHasChanged();
+        }
+    }
+}

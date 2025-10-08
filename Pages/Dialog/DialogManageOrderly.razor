@@ -1,0 +1,329 @@
+﻿@using MudBlazor.Services
+@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+@using OMS_WASM.Services.OrderlyStaff
+@using OMS_WASM.Services.Assignment
+@using OMS_WASM.Services.ProfilePic
+@inject IOrderlyStaffService _orderlyService
+@inject IAssignmentService _assignService
+@inject IProfilePicService _profService
+<MudDialog>
+    <DialogContent>
+        <MudContainer Style=@stylecss>
+            <MudItem sm="12" md="12" xs="12">
+                <MudText Class="pt-2 pl-3" Color="Color.Default" Typo="Typo.body2"><strong>List of Orderly Staff</strong></MudText>
+            </MudItem>
+            <MudGrid Spacing="1">
+                @foreach (OrderlyAssignedDto staff in listodrass)
+                {
+                    <MudItem sm="12" md="12" xs="12">
+                        <MudPaper Elevation="10">
+                            <MudCard>
+                                <MudCardHeader Style=@CHHBGColors.CARD_BG_WHITE_TEXT>
+                                    <CardHeaderAvatar>
+                                        <MudAvatar Color="Color.Default" Variant="Variant.Outlined">
+                                            @if (staff.base64string == null)
+                                            {
+                                                <MudImage Src="images/blankimages.jpg" Style="width:55px;"></MudImage>
+                                            }
+                                            else if (staff.base64string == "")
+                                            {
+                                                <MudImage Src="images/blankimages.jpg" Style="width:55px;"></MudImage>
+                                            }
+                                            else
+                                            {
+                                                <MudImage Src="@staff.base64string" Style="width:55px;"></MudImage>
+                                            }
+                                        </MudAvatar>
+                                    </CardHeaderAvatar>
+                                    <CardHeaderContent>
+                                        <MudText Class="font-weight-bold" Typo="Typo.body2">@staff.fld_name</MudText>
+                                    </CardHeaderContent>
+                                    @*<CardHeaderActions>
+                                        <MudCheckBox @bind-Checked="@staff.fld_check" Size="Size.Medium" Style=@CHHBGColors.Primary_1_forecolor></MudCheckBox>
+                                    </CardHeaderActions>*@
+                                </MudCardHeader>
+                                <MudCardContent>
+                                    <MudList Dense T="string">
+                                        <MudListItem OnClick="@(() => clickOndutyStatus(staff.fld_remarks,staff.fld_Id))" IconSize="Size.Small" Icon="@Icons.Material.Filled.PermIdentity" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            On-Duty : <strong>@staff.fld_remarks</strong>
+                                        </MudListItem>
+
+                                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.PendingActions" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            Pending : <strong>@staff.fld_count</strong>
+                                        </MudListItem>
+
+                                    </MudList>
+                                </MudCardContent>
+                            </MudCard>
+                        </MudPaper>
+                    </MudItem>
+                    
+                }
+            </MudGrid>
+        </MudContainer>
+        
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" OnClick="ClickSubmit">Ok</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<OrderlyAssignedDto> listodrass = new List<OrderlyAssignedDto>();
+    private List<OrderlyStaffDto> listodrstaff = new List<OrderlyStaffDto>();
+    List<AssignmentDto> listpendingass = new List<AssignmentDto>();
+
+
+    LoginDto tbllogin = new LoginDto();
+    public string user_site { get; set; }
+    public string role { get; set; } = "";
+    public string username { get; set; } = "";
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+
+    // [Inject] IResizeService ResizeService { get; set; }
+
+    int sswidth = 0;
+    int ssheight = 0;
+    string stylecss = "max-height: 500px; overflow-y: scroll";
+
+    private Guid _subscriptionId;
+
+    // protected override async Task OnAfterRenderAsync(bool firstRender)
+    // {
+    //     if (firstRender)
+    //     {
+    //         _subscriptionId = await ResizeService.Subscribe((size) =>
+    //         {
+    //             sswidth = size.Width;
+    //             ssheight = size.Height;
+    //             InvokeAsync(StateHasChanged);
+    //         }, new ResizeOptions
+    //         {
+    //             ReportRate = 50,
+    //             NotifyOnBreakpointOnly = false,
+    //         });
+
+    //         var size = await ResizeService.GetBrowserWindowSize();
+    //         ssheight = size.Height - 100;
+    //         sswidth = size.Width - 10;
+    //         stylecss = "max-height: " + ssheight + "px; overflow-y: scroll";
+    //         StateHasChanged();
+    //     }
+
+    //     await base.OnAfterRenderAsync(firstRender);
+    // }
+
+    // public async ValueTask DisposeAsync() => await ResizeService.Unsubscribe(_subscriptionId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            listodrass = new List<OrderlyAssignedDto>();
+
+            try
+            {
+                tbllogin = await _localStorage.GetItemAsync<LoginDto>("User");
+                role = tbllogin.role;
+                username = tbllogin.username;
+                user_site = tbllogin.site;
+
+            }
+            catch (Exception ex)
+            {
+
+            }
+            listodrstaff = await _orderlyService.GetAllOrderlyStaffWithSite(user_site);
+
+            try
+            {
+                listpendingass = await _assignService.GetAllStaffWithPending(user_site);
+            }
+            catch (Exception ex)
+            {
+                listpendingass = new List<AssignmentDto>();
+            }
+            string concatstringusers = "";
+            foreach (OrderlyStaffDto staffz in listodrstaff)
+            {
+                OrderlyAssignedDto dtoodrass = new OrderlyAssignedDto();
+                dtoodrass.fld_Id = staffz.fld_Id;
+                dtoodrass.fld_name = staffz.fld_name;
+                dtoodrass.fld_check = false;
+                dtoodrass.base64string = "";
+
+                concatstringusers += staffz.fld_Id + ":";
+                int tempcount = 0;
+                try
+                {
+                    if (listpendingass.Count > 0)
+                    {
+                        try
+                        {
+                            tempcount = listpendingass.FindAll(e => e.fld_userId == staffz.fld_Id).Count();
+                            if (tempcount > 0)
+                            {
+                                dtoodrass.fld_count = tempcount;
+                                //dtoodrass.fld_remarks = "NOT AVAILABLE";
+                            }
+                            else
+                            {
+                                dtoodrass.fld_count = 0;
+                                //dtoodrass.fld_remarks = "AVAILABLE";
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            dtoodrass.fld_count = 0;
+                            //dtoodrass.fld_remarks = "AVAILABLE";
+                        }
+                    }
+                    else
+                    {
+                        dtoodrass.fld_count = 0;
+                        //dtoodrass.fld_remarks = "AVAILABLE";
+                    }
+                    dtoodrass.fld_remarks = staffz.fld_remarks;
+                }
+                catch (Exception ex)
+                {
+
+                }
+
+                listodrass.Add(dtoodrass);
+            }
+
+            if (concatstringusers.Length > 0)
+            {
+                concatstringusers = concatstringusers.Remove(concatstringusers.Length - 1, 1);
+                var listfilebyte = await _profService.LoadImages(concatstringusers);
+
+                LoadImagePerUserAssgn(listfilebyte);
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+
+        //await connectSignalR();
+    }
+    public void LoadImagePerUserAssgn(List<FileByteArrayObject> listfilebyte)
+    {
+        try
+        {
+            foreach (FileByteArrayObject filebytez in listfilebyte)
+            {
+                foreach (var tmln in listodrass.Where(x => x.fld_Id == filebytez.UserID))
+                {
+                    tmln.base64string = filebytez.Base64string;
+                }
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+    private void ClickSubmit()
+    {
+
+        string usersselected = "";
+        foreach (OrderlyAssignedDto dtoass in listodrass)
+        {
+            if (dtoass.fld_check.Equals(true))
+            {
+                usersselected += dtoass.fld_Id + ":";
+            }
+        }
+
+        if (usersselected.Length > 0)
+        {
+            usersselected = usersselected.Remove(usersselected.Length - 1, 1);
+            string tempuser = usersselected.Replace(":", ",");
+            MudDialog.Close(DialogResult.Ok(usersselected));
+        }
+        else
+        {
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+    }
+
+    public async Task clickOndutyStatus(string ondutystat,string fld_id)
+    {
+        try
+        {
+            //For disable button
+            if(ondutystat.ToUpper().Equals("AVAILABLE"))
+            {
+                bool? mboxresult = await DialogService.ShowMessageBox("Change Status", "Are you sure you want to change status to NOT AVAILABLE?", noText: "NO", yesText: "YES");
+                if (mboxresult.Equals(true))
+                {
+                    for(int i=0;i<listodrass.Count;i++)
+                    {
+                        if(listodrass[i].fld_Id == fld_id)
+                        {
+                            listodrass[i].fld_remarks = "NOT AVAILABLE";
+
+                            try
+                            {
+                                var odrstaffval = listodrstaff.Find(c => c.fld_Id == fld_id);
+                                odrstaffval.fld_remarks = listodrass[i].fld_remarks;
+
+                                var responseheaderz = await _orderlyService.InsertUpdateOrderlyStaff(odrstaffval);
+                            }
+                            catch(Exception ex)
+                            {
+
+                            }
+
+
+                        }
+                    }
+
+                    StateHasChanged();
+                }
+                else
+                {
+
+                }
+            }
+            else
+            {
+                bool? mboxresult = await DialogService.ShowMessageBox("Change Status", "Are you sure you want to change status to AVAILABLE?", noText: "NO", yesText: "YES");
+                if (mboxresult.Equals(true))
+                {
+                    for (int i = 0; i < listodrass.Count; i++)
+                    {
+                        if (listodrass[i].fld_Id == fld_id)
+                        {
+                            listodrass[i].fld_remarks = "AVAILABLE";
+
+                            try
+                            {
+                                var odrstaffval = listodrstaff.Find(c => c.fld_Id == fld_id);
+                                odrstaffval.fld_remarks = listodrass[i].fld_remarks;
+
+                                var responseheaderz = await _orderlyService.InsertUpdateOrderlyStaff(odrstaffval);
+                            }
+                            catch (Exception ex)
+                            {
+
+                            }
+
+
+                        }
+                    }
+                    StateHasChanged();
+                }
+            }
+        }
+        catch(Exception ex)
+        {
+
+        }
+    }
+}

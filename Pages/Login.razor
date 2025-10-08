@@ -1,0 +1,209 @@
+﻿@using System.ComponentModel.DataAnnotations
+@page "/loginpage"
+@inject HttpClient Http
+@inject LocalAuthenticationStateProvider authenticationStateProvider
+@inject NavigationManager Navigation
+@inject ILoginService _loginService
+@inject ITokenService _tokenService
+@using MudBlazor
+@using MudBlazor.Components
+@using System.Security.Claims
+@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+@using OMS_WASM.Pages.Dialog
+@using OMS_WASM.Services.Login
+@using OMS_WASM.Services.Token
+
+
+<EditForm Model="@model" OnValidSubmit="OnValidSubmit">
+    <DataAnnotationsValidator />
+    <MudGrid>
+        <MudItem xs="12" sm="12" md="8" Class="d-flex align-center align-content-center flex-grow-1 gap-4">
+            @*<MudImage Fluid="true" ObjectPosition="ObjectPosition.Center" Src="images/medcare03.png" Alt="orderly-png" Class="rounded-lg align-center p-0" Style="width: 100%; height: 100%;" />*@
+            <img src="images/medcare02.png" alt="orderly-png" class="rounded-lg align-center p-0 img-fluid" style="width: 100%; height: 100%;" />
+        </MudItem>
+        <MudItem xs="12" sm="12" md="4" Class="d-flex align-center align-content-center flex-grow-1 gap-4">
+            <MudCard Style="width: 100%;" Elevation="8" Class="pt-0 px-2 pb-2">
+
+                <MudCardContent>
+                    @*<MudImage Src="images/orgwide-png.png" Width="500" Alt="chh-logo" Fluid="true" Class="align-center" />*@
+                    <img src="images/orgwide-png.png" alt="chh-logo" class="align-center img-fluid" width="500" style='width: 100%; margin-left: auto; margin-right: auto;' />
+
+                    @*<MudText Typo="Typo.h6" Class="align-center">Login to Orderly Management System</MudText>*@
+                    @*<h6 class="align-center">Login to Orderly Management System</h6>*@
+
+                    <MudText Typo="Typo.body2" Align="Align.Center">@EnumUserRole.VERSION_NUMBER</MudText>
+                    <br />
+                    <MudTextField Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.AccountCircle" Label="Username" HelperText=""
+                                  @bind-Value="model.username" For="@(() => model.username)" Variant="Variant.Outlined" />
+                    <MudTextField Adornment="Adornment.Start" AdornmentIcon="@Icons.Material.Outlined.Lock" Label="Password" HelperText="" Class="mt-3"
+                                  @bind-Value="model.password" For="@(() => model.password)" InputType="InputType.Password" Variant="Variant.Outlined" />
+
+                </MudCardContent>
+                <MudCardActions>
+                    <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" FullWidth="true"
+                               Class="ml-auto align-center" Style="background-color:#275228">LOG IN</MudButton>
+                </MudCardActions>
+            </MudCard>
+        </MudItem>
+    </MudGrid>
+</EditForm>
+
+
+@code {
+    [CascadingParameter]
+    private Task<AuthenticationState> authenticationStateTask { get; set; }
+    LoginRequest model = new LoginRequest();
+
+    //for password textfield
+    bool isShow;
+    InputType PasswordInput = InputType.Password;
+    string PasswordInputIcon = Icons.Material.Filled.VisibilityOff;
+
+    private async Task OnValidSubmit(EditContext context)
+    {
+        //success = true;
+        try
+        {
+            var loginReponse = await _loginService.Login(model);
+            Console.WriteLine(loginReponse);
+            if (loginReponse != null)
+            {
+                await _localStorage.SetItemAsync("token", loginReponse.Token);
+                await _tokenService.SetToken(new TokenDto()
+                    {
+                        Token = loginReponse.Token,
+                        Expiration = DateTime.Now.AddDays(7)
+                    });
+                await authenticationStateProvider.GetAuthenticationStateAsync();
+                StateHasChanged();
+                var userinfo = new LoginDto();
+
+                userinfo.user_fname = loginReponse.UserInfo.user_fname;
+                userinfo.user_mname = loginReponse.UserInfo.user_mname;
+                userinfo.user_lname = loginReponse.UserInfo.user_lname;
+                userinfo.role = loginReponse.UserInfo.role;
+                userinfo.username = loginReponse.UserInfo.username.Trim();
+                userinfo.password = "";
+                userinfo.site = loginReponse.UserInfo.site;
+
+
+                bool flagerrorsite = false;
+
+                if (userinfo.site == "0")
+                {
+                    DialogOptions closeOnEscapeKey = new DialogOptions() { Position = DialogPosition.Center };
+                    var dialogassignment = DialogService.Show<DialogSiteSelection>("Custom Options Dialog", closeOnEscapeKey);
+                    var results = await dialogassignment.Result;
+
+                    if (!results.Data.ToString().Equals("True"))
+                    {
+                        userinfo.site = results.Data.ToString();
+                    }
+                    else
+                    {
+                        flagerrorsite = true;
+                    }
+
+                }
+
+                if (flagerrorsite.Equals(false))
+                {
+                    if (userinfo.role == null)
+                    {
+                        userinfo.role = "";
+                    }
+
+                    bool flagerrorrole = false;
+                    if (userinfo.role.Equals(EnumUserRole.USERADMIN))
+                    {
+                        DialogOptions closeOnEscapeKey = new DialogOptions() { Position = DialogPosition.Center };
+                        var dialogassignment = DialogService.Show<DialogPosSelection>("Custom Options Dialog", closeOnEscapeKey);
+                        var results = await dialogassignment.Result;
+
+                        if (!results.Data.ToString().Equals("True"))
+                        {
+                            userinfo.role = results.Data.ToString();
+                        }
+                        else
+                        {
+                            flagerrorrole = true;
+                        }
+                    }
+
+                    if (flagerrorrole.Equals(false))
+                    {
+                        if (userinfo.role.Equals(EnumUserRole.USERADMIN) || userinfo.role.Equals(EnumUserRole.USERNORMAL))
+                        {
+                            await _localStorage.SetItemAsync("User", userinfo);
+                            authenticationStateProvider.StateChanged();
+                            await authenticationStateProvider.GetAuthenticationStateAsync();
+                            Snackbar.Add("Welcome! " + userinfo.user_fname + " " + userinfo.user_lname, Severity.Success);
+                            Navigation.NavigateTo("/dispreq/pending", forceLoad: true);
+                            StateHasChanged();
+                        }
+                        else
+                        {
+                            var listusertbl = await _loginService.GetOrderlyUser(userinfo.username);
+                            if (listusertbl.Count > 0)
+                            {
+                                await _localStorage.SetItemAsync("User", userinfo);
+                                authenticationStateProvider.StateChanged();
+                                await authenticationStateProvider.GetAuthenticationStateAsync();                                
+                                Snackbar.Add("Welcome! " + userinfo.user_fname + " " + userinfo.user_lname, Severity.Success);
+                                if (userinfo.role.Equals(EnumUserRole.USERADMIN) || userinfo.role.Equals(EnumUserRole.USERNORMAL))
+                                {
+                                    Navigation.NavigateTo("/dispreq/pending", forceLoad: true);
+                                    StateHasChanged();
+                                }
+                                else
+                                {
+                                    Navigation.NavigateTo("/dispreq/pending:FROM", forceLoad: true);
+                                    StateHasChanged();
+                                }
+                            }
+                            else
+                            {
+                                userinfo.role = "NO DEPARTMENT";
+                                await _localStorage.SetItemAsync("User", userinfo);
+                                await authenticationStateProvider.GetAuthenticationStateAsync();
+                                Navigation.NavigateTo("/dispreq/pending:FROM", forceLoad: true);
+                                StateHasChanged();
+                            }
+                        }
+                    }
+                }
+            }
+            else
+            {
+                Snackbar.Add("Invalid login credentials! ", Severity.Error);
+            }
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.HResult);
+            if (ex.Message.Contains("Forbidden", StringComparison.OrdinalIgnoreCase))
+                Snackbar.Add("Too many active sessions", Severity.Error);
+            else
+                Snackbar.Add("Error : " + ex.ToString(), Severity.Error);
+        }
+        StateHasChanged();
+    }
+
+    void ButtonTestclick()
+    {
+        @if (isShow)
+        {
+            isShow = false;
+            PasswordInputIcon = Icons.Material.Filled.VisibilityOff;
+            PasswordInput = InputType.Password;
+        }
+        else
+        {
+            isShow = true;
+            PasswordInputIcon = Icons.Material.Filled.Visibility;
+            PasswordInput = InputType.Text;
+        }
+    }
+}

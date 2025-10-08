@@ -1,0 +1,36 @@
+﻿<MudDialog>
+    <DialogContent>
+        <MudGrid Justify="Justify.Center" Spacing="4">
+            <MudItem sm="12" md="12" xs="12">
+                <MudText Class="pt-2 pl-3" Color="Color.Default" Typo="Typo.body1"><strong>Select Site</strong></MudText>
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                <MudButton OnClick="(() => ClickSiteSelect(siteM))" Variant="Variant.Filled" FullWidth="true" Style="background-color: #D12027; color: white; height: 70px;"><strong>MANDAUE</strong></MudButton>
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                <MudButton OnClick="(() => ClickSiteSelect(siteC))" Variant="Variant.Filled" FullWidth="true" Style="background-color: #275228; color: white; height: 70px;"><strong>CEBU</strong></MudButton>
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" OnClick="ClickSubmit">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+
+    [CascadingParameter] private IMudDialogInstance MudDialog { get; set; }
+
+    string siteC = "C";
+    string siteM = "M";
+
+    private void ClickSubmit()
+    {
+        MudDialog.Close(DialogResult.Ok(true));
+    }
+
+    private void ClickSiteSelect(string site)
+    {
+        MudDialog.Close(DialogResult.Ok(site));
+    }
+}

@@ -1,0 +1,673 @@
+﻿@inject IRequestHeaderService _requestService
+@using Microsoft.AspNetCore.Http.Connections
+@using Microsoft.AspNetCore.SignalR.Client
+@inject OMS_WASM.SignalRHttpClient _httpClient
+@inject LocalAuthenticationStateProvider authenticationStateProvider
+@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+@using OMS_WASM.Services.RequestHeader
+@page "/dispreq/{stat}"
+@* @attribute [Authorize] *@
+
+<br />
+<MudGrid Spacing="0">
+    <MudItem sm="12" xs="12" md="12" lg="12">
+        <MudText Color="Color.Default" Typo="Typo.h4">Orderly Request</MudText>
+    </MudItem>
+    @if (user_role == EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN || user_role == EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF)
+    {
+        <MudAlert Dense="true" NoIcon="true" Severity="Severity.Normal">@titleNamedisplay</MudAlert>
+    }
+    else
+    {
+        <MudAlert Dense="true" NoIcon="true" Severity="Severity.Normal">@titleNamedisplayIndicator @titleNamedisplay</MudAlert>
+    }
+
+
+</MudGrid>
+
+<br />
+<br />
+
+<MudHidden Breakpoint="Breakpoint.MdAndUp" Invert="true">
+    <MudButton Variant="Variant.Filled" OnClick="DirectRequest" StartIcon="@Icons.Material.Filled.AddToQueue" Style=@CHHBGColors.Primary_1_bg_and_forecolor>New Request</MudButton>
+    <br />
+    <br />
+    <MudPaper Elevation="10" Class="pa-4">
+        <MudGrid Spacing="1">
+            <MudItem md="3" sm="3" xs="12">
+                <MudDatePicker Label="Date From" Editable="true" @bind-Date="@datefrom" Variant="Variant.Outlined" Placeholder="Date From" />
+            </MudItem>
+            <MudItem md="3" sm="3" xs="12">
+                <MudDatePicker Label="Date To" Editable="true" @bind-Date="@dateto" Variant="Variant.Outlined" Placeholder="Date To" />
+            </MudItem>
+            <MudItem md="4" sm="4" xs="12">
+                <MudTextField @bind-Value="@searchval" Label="Search" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" AdornmentColor="Color.Default" />
+            </MudItem>
+            <MudItem md="2" sm="2" xs="12">
+                <MudButton OnClick="clickSearch" FullWidth="true" Variant="Variant.Filled" EndIcon="@Icons.Material.Filled.Search" Color="Color.Primary" Size="Size.Large" Style="background-color: #275228; color: white; height: 62px;">Search</MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+</MudHidden>
+
+<MudHidden Breakpoint="Breakpoint.SmAndDown" Invert="true">
+    <MudExpansionPanels>
+        <MudButton Variant="Variant.Filled" OnClick="DirectRequest" StartIcon="@Icons.Material.Filled.AddToQueue" Style=@CHHBGColors.Primary_1_bg_and_forecolor>New Request</MudButton>
+        <br />
+        <br />
+        <MudExpansionPanel Text="Search">
+            <MudGrid>
+                <MudItem sm="6" xs="12">
+                    <MudDatePicker Label="Date From" Editable="true" @bind-Date="@datefrom" Variant="Variant.Outlined" Placeholder="Date From" />
+                </MudItem>
+                <MudItem sm="6" xs="12">
+                    <MudDatePicker Label="Date To" Editable="true" @bind-Date="@dateto" Variant="Variant.Outlined" Placeholder="Date To" />
+                </MudItem>
+                <MudItem sm="12" xs="12">
+                    <MudTextField @bind-Value="@searchval" Label="Search" Variant="Variant.Outlined" Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.Search" AdornmentColor="Color.Default" />
+                </MudItem>
+                <MudItem sm="12" xs="12">
+                    <MudButton OnClick="clickSearch" FullWidth="true" Variant="Variant.Filled" EndIcon="@Icons.Material.Filled.Search" Color="Color.Primary" Size="Size.Large" Style="background-color: #275228; color: white; height: 62px;">Search</MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
+</MudHidden>
+
+<br />
+
+@*MUDSKELETON*@
+<MudGrid hidden="@HideSkeleton" Spacing="2" Class='pt-5'>
+    @{
+
+        for (int i = 0; i < 3; i++)
+        {
+            <MudItem sm="12" md="4" lg="4" xs="12">
+                <MudPaper Elevation="2">
+                    <MudCard>
+                        <MudCardHeader>
+                            <CardHeaderAvatar>
+                                <MudSkeleton SkeletonType="SkeletonType.Circle" Height="40px" Width="40px" />
+                            </CardHeaderAvatar>
+                            <CardHeaderContent>
+                                <MudSkeleton Width="40%" />
+                                <MudSkeleton Width="60%" />
+                            </CardHeaderContent>
+                        </MudCardHeader>
+                        <MudSkeleton SkeletonType="SkeletonType.Rectangle" Height="2px" />
+                        <MudCardContent>
+                            <MudSkeleton Width="60%" />
+                            <MudSkeleton Width="60%" />
+                            <MudSkeleton Width="80%" />
+                            <MudSkeleton Width="60%" />
+                            <MudSkeleton Width="40%" />
+                            <MudSkeleton Width="35%" />
+                            <MudSkeleton Width="80%" />
+                        </MudCardContent>
+                        <MudCardActions>
+                            <MudSkeleton Width="150px" Height="60px" Class="ml-2" />
+                        </MudCardActions>
+                    </MudCard>
+                </MudPaper>
+            </MudItem>
+        }
+    }
+</MudGrid>
+
+
+@if (HideSkeleton == true)
+{
+    <InfiniteScroll ObserverTargetId="observerTarget" ObservableTargetReached="(e) => FetchOrderlyRequest()">
+      @*   <ul>
+            
+        </ul> *@
+        <MudGrid Spacing="2">
+
+            @if (datainfreq == null || datainfreq.Count == 0)
+            {
+                <MudItem sm="12" md="12" lg="12" xs="12" Style="justify-content: center; display: flex; ">
+                    <img src="images/nodata.png" alt="nodata" class="p-0 img-fluid" style="width: 60%;" />
+                </MudItem>
+            }
+            else
+            {
+                @foreach (var encodetbl in datainfreq)
+                {
+                    <MudItem sm="12" md="4" lg="4" xs="12">
+                        <MudPaper Elevation="10">
+                            <MudCard>
+                                <MudCardHeader Style=@CHHBGColors.CARD_BG_WHITE_TEXT>
+                                    <CardHeaderAvatar>
+                                        @*<MudAvatar Style=@CHHBGColors.bg_white_and_fore_green>@encodetbl.fld_patientName.First()</MudAvatar>*@
+                                        @if (encodetbl.fld_prio == "Y")
+                                        {
+                                            <MudAvatar Style=@CHHBGColors.bg_red_and_fore_white Variant="Variant.Outlined">
+                                                <MudIcon Icon="@Icons.Material.Filled.PersonOutline" />
+                                            </MudAvatar>
+                                        }
+                                        else
+                                        {
+                                            <MudAvatar Style=@CHHBGColors.bg_white_and_fore_green Variant="Variant.Outlined">
+                                                <MudIcon Icon="@Icons.Material.Filled.PersonOutline" />
+                                            </MudAvatar>
+                                        }
+
+
+                                    </CardHeaderAvatar>
+                                    <CardHeaderContent>
+                                        <MudText Class="font-weight-bold" Typo="Typo.body1">@encodetbl.fld_patientName</MudText>
+                                        <MudText Typo="Typo.body2">@encodetbl.fld_status</MudText>
+                                    </CardHeaderContent>
+                                    <CardHeaderActions>
+                                        @if (encodetbl.fld_status == "REQUESTED")
+                                        {
+                                            <MudIconButton Icon="@Icons.Material.Filled.Edit" OnClick="(() => clickEditInfo(encodetbl.fld_requestId))" />
+                                        }
+
+                                    </CardHeaderActions>
+                                </MudCardHeader>
+                                <MudCardContent>
+                                    <MudList T="string" Dense="true">
+                                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.Key" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            Request ID : @encodetbl.fld_requestId
+                                        </MudListItem>
+
+                                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.Celebration" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            Birthday : @(DateTime.TryParse(encodetbl.fld_bday, out var bday)
+                                ? bday.ToString("MMMM dd, yyyy")
+                                : "")
+                                        </MudListItem>
+
+                                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.Timer" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            Pick-up Time : @(DateTime.TryParse(encodetbl.fld_pickdt, out var pickdt)
+                                ? pickdt.ToString("MMM dd, yyyy hh:mm tt")
+                                : "")
+                                        </MudListItem>
+
+                                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.AccountBalanceWallet" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            Account No : @encodetbl.fld_accountNumber
+                                        </MudListItem>
+
+                                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.Stairs" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            From : @encodetbl.fld_fromFloorNo
+                                        </MudListItem>
+
+                                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.Stairs" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            To : @encodetbl.fld_toFloorNo
+                                        </MudListItem>
+
+                                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.CalendarToday" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                                            Request Time : @(DateTime.TryParse(encodetbl.fld_requestDateTime, out var reqdt)
+                                ? reqdt.ToString("MMM dd, yyyy hh:mm tt")
+                                : "")
+                                        </MudListItem>
+                                    </MudList>
+                                    <br />
+                                    <MudButton Variant="Variant.Outlined" StartIcon="@Icons.Material.Filled.NavigateNext" OnClick="(() => ShowBtnPress(encodetbl.fld_requestId))">View Details</MudButton>
+                                </MudCardContent>
+                            </MudCard>
+                        </MudPaper>
+
+                    </MudItem>
+                }
+            }
+
+        </MudGrid>
+        @*The target element that we observe. Once this is reached the callback will be triggered.*@
+        <MudPaper id="observerTarget"></MudPaper>
+    </InfiniteScroll>
+}
+<br />
+@code {
+    [Parameter] public string stat { get; set; }
+
+    private DateTime? datefrom { get; set; }
+    private DateTime? dateto { get; set; }
+    private string searchval { get; set; } = "";
+    private bool HideSkeleton { get; set; }
+
+    string user_role = "";
+    string site = "";
+    string user_created = "";
+
+    string indicatorz = "";
+    IEnumerable<RequestHeaderDto> data = new List<RequestHeaderDto>();
+    List<RequestHeaderDto> datainfreq = new List<RequestHeaderDto>();
+
+    int index = 0;
+
+    private HubConnection hubConnection;
+
+    private string titleNamedisplay = "IN-PROGRESS REQUEST";
+    private string titleNamedisplayIndicator = "(Incoming)";
+
+    protected override async Task OnInitializedAsync()
+    {
+        HideSkeleton = false;
+        try
+        {
+            var localval = await _localStorage.GetItemAsync<LoginDto>("User");
+            user_created = localval.username;
+            user_role = localval.role;
+            site = localval.site;
+
+            var listzstat = stat.Split(":").ToList();
+
+            if (listzstat.Count > 2)
+            {
+                if (listzstat.Last().Equals("REQUESTED"))
+                {
+                    stat = listzstat[0];
+                    searchval = "REQUESTED";
+                }
+
+            }
+
+        }
+        catch (Exception exception)
+        {
+            Snackbar.Add(exception.ToString(), Severity.Error);
+        }
+
+        try
+        {
+            indicatorz = stat;
+            string ttind = indicatorz.Split(":").First();
+            if (ttind.Equals("pending"))
+            {
+                datefrom = Convert.ToDateTime("1/1/" + DateTime.Now.ToString("yyyy"));
+                titleNamedisplay = "IN-PROGRESS";
+            }
+            else if (ttind.Equals("cancelled"))
+            {
+                datefrom = Convert.ToDateTime("1/1/" + DateTime.Now.ToString("yyyy"));
+                titleNamedisplay = "CANCELLED";
+            }
+            else
+            {
+                datefrom = Convert.ToDateTime(DateTime.Now.AddDays(-7).ToString("MM/dd/yyyy"));
+                if (ttind.Equals("transported"))
+                {
+                    titleNamedisplay = "TRANSPORTED";
+                }
+                else if (ttind.Equals("all"))
+                {
+                    titleNamedisplay = "OVERALL";
+                }
+            }
+            Console.WriteLine("Date From : " + datefrom.ToString());
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Date From : " + ex.ToString(), Severity.Error);
+        }
+
+
+
+
+        try
+        {
+            dateto = Convert.ToDateTime(DateTime.Now.ToString("MM/dd/yyyy"));
+            Console.WriteLine("Date To : " + dateto.ToString());
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Date To : " + ex.ToString(), Severity.Error);
+        }
+
+
+        await loadValues();
+
+
+        await connectSignalR();
+    }
+
+    public async Task connectSignalR()
+    {
+        try
+        {
+            //Console.WriteLine("HEHE : " + Navigation.ToAbsoluteUri("/broadcastHub"));
+            hubConnection = new HubConnectionBuilder() { }
+           .WithUrl(Navigation.ToAbsoluteUri(_httpClient.BaseAddress.ToString()), options =>
+           {
+               options.Transports = HttpTransportType.LongPolling;
+           })
+           .WithAutomaticReconnect()
+           .Build();
+            hubConnection.On<string, string, string, string>("ReceiveUpdatesRequest", (request_id, request_stat, rcv_user, site) =>
+            {
+                CallUpdatesRequestHeader(request_id, request_stat, rcv_user, site);
+                //StateHasChanged();
+            });
+
+
+            await hubConnection.StartAsync();
+            await hubConnection.InvokeAsync("AddToQueGroup", user_role);
+            //await hubConnection.InvokeAsync("AddToQueGroup", dto_rhdr.TO_Floor_Code);
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error Connecting : " + ex.ToString());
+        }
+    }
+
+    private void CallUpdatesRequestHeader(string request_id, string request_stat, string rcv_user, string site)
+    {
+        Task.Run(async () =>
+        {
+            await LoadUpdatesRequestHeader(request_id, request_stat, rcv_user, site);
+        });
+    }
+
+    protected async Task LoadUpdatesRequestHeader(string request_id, string request_stat, string rcv_user, string site)
+    {
+        try
+        {
+            if (user_role.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN) && user_role == rcv_user)
+            {
+                await GetUpdatesHeadersPerRecord(request_id, request_stat, rcv_user, site);
+            }
+            else if (user_role.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF) && user_role == rcv_user)
+            {
+                await GetUpdatesHeadersPerRecord(request_id, request_stat, rcv_user, site);
+            }
+            else if (user_role.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF) && user_created == rcv_user)
+            {
+                await GetUpdatesHeadersPerRecord(request_id, request_stat, rcv_user, site);
+            }
+            else if (user_role.Equals(rcv_user))
+            {
+                await GetUpdatesHeadersPerRecord(request_id, request_stat, rcv_user, site);
+            }
+            //Console.WriteLine(listtimeline.Count.ToString());
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    private async Task GetUpdatesHeadersPerRecord(string request_id, string request_stat, string rcv_user, string site)
+    {
+        try
+        {
+            var listdatas = data.ToList();
+            data = listdatas;
+
+
+            RequestHeaderDto request = new RequestHeaderDto()
+            {
+                fld_requestId = request_id,
+                fld_status = request_stat,
+
+            };
+            var templistreqhdr = await _requestService.UpdateRequest(request);
+
+            RequestHeaderDto tblreqhdr = new RequestHeaderDto();
+
+            tblreqhdr = templistreqhdr;
+
+            //tblreqhdr.fld_status = "QQ";
+
+            int counterdata = 0;
+            try
+            {
+                counterdata = listdatas.FindAll(e => e.fld_requestId == request_id).Count;
+            }
+            catch (Exception ex)
+            {
+                counterdata = 0;
+            }
+
+            int counterdatainfinite = 0;
+            try
+            {
+                counterdatainfinite = datainfreq.FindAll(e => e.fld_requestId == request_id).Count;
+            }
+            catch (Exception ex)
+            {
+                counterdatainfinite = 0;
+            }
+
+            if (counterdata > 0 || counterdatainfinite > 0)
+            {
+                try
+                {
+                    int index = listdatas.FindIndex(e => e.fld_requestId == request_id);
+                    listdatas[index] = tblreqhdr;
+                    data = listdatas.OrderByDescending(e => e.fld_prio).ThenBy(o => o.fld_pickdt).ToList();
+                }
+                catch (Exception ex)
+                {
+
+                }
+
+                try
+                {
+                    int index = datainfreq.FindIndex(e => e.fld_requestId == request_id);
+                    datainfreq[index] = tblreqhdr;
+                    datainfreq = datainfreq.OrderByDescending(e => e.fld_prio).ThenBy(o => o.fld_pickdt).ToList();
+                }
+                catch (Exception ex)
+                {
+
+                }
+            }
+            else
+            {
+                if (user_role.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN))
+                {
+                    datainfreq.Add(tblreqhdr);
+                    datainfreq = datainfreq.OrderByDescending(e => e.fld_prio).ToList();
+                }
+                else if (user_role.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF))
+                {
+                    if (user_created.Equals(rcv_user))
+                    {
+                        datainfreq.Add(tblreqhdr);
+                        datainfreq = datainfreq.OrderByDescending(e => e.fld_prio).ThenBy(o => o.fld_pickdt).ToList();
+                    }
+
+                }
+                else if (user_role.Equals(rcv_user))
+                {
+                    datainfreq.Add(tblreqhdr);
+                    datainfreq = datainfreq.OrderByDescending(e => e.fld_prio).ThenBy(o => o.fld_pickdt).ToList();
+
+                }
+
+            }
+
+            //if(request_stat.Equals("REQUESTED"))
+            //{
+            //    datainfreq.Add(tblreqhdr);
+            //    datainfreq = datainfreq.OrderByDescending(e => e.fld_prio).OrderByDescending(e => e.fld_requestDateTime).ToList();
+
+            //    listdatas.Add(tblreqhdr);
+            //    data = listdatas.OrderByDescending(e => e.fld_prio).OrderByDescending(e => e.fld_requestDateTime);
+            //}
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    private void DirectRequest()
+    {
+        Navigation.NavigateTo("/createrequest/{}/{}/{}/{}/{}/{}/{}/{}/{}/{}");
+        StateHasChanged();
+    }
+
+    public async Task clickSearch()
+    {
+        HideSkeleton = false;
+        datainfreq.Clear();
+        data = new List<RequestHeaderDto>();
+        datainfreq = new List<RequestHeaderDto>();
+        index = 0;
+        await loadValues();
+        StateHasChanged();
+    }
+
+    public async Task loadValues()
+    {
+        try
+        {
+            authenticationStateProvider.StateChanged();
+            string indicator = "";
+
+            string txtdatefrom = Convert.ToDateTime(datefrom).ToString("MM-dd-yyyy");
+            string txtdateto = Convert.ToDateTime(dateto).ToString("MM-dd-yyyy");
+            string txtsearchval = "";
+            if (searchval.Length > 0)
+            {
+                txtsearchval = searchval;
+            }
+            else
+            {
+                txtsearchval = "010";
+            }
+
+            if (user_role.Equals("ORDERLYADMIN"))
+            {
+                var res = await _requestService.GetOrderlyAdminRequest(stat.ToUpper(), site, txtdatefrom, txtdateto, txtsearchval);
+                if(res.Data != null)
+                {
+                    data = res.Data;
+                }                
+            }
+            else if (user_role.Equals("ORDERLY"))
+            {
+                var res = await _requestService.GetAccToOrderly(user_created, site, txtdatefrom, txtdateto, txtsearchval);
+                if (res.Data != null)
+                {
+                    data = res.Data;
+                }
+            }
+            else
+            {
+                //dapat location ang condition
+                indicator = indicatorz.Split(":").Last();
+                stat = indicatorz.Split(":").First();
+
+                try
+                {
+                    if (indicator.Equals("FROM"))
+                    {
+                        titleNamedisplayIndicator = "(Outgoing)";
+                    }
+                    else if (indicator.Equals("TO"))
+                    {
+                        titleNamedisplayIndicator = "(Incoming)";
+                    }
+                }
+                catch (Exception ex)
+                {
+
+                }
+                data = await _requestService.GetAccToUser( user_role, indicator, site, txtdatefrom, txtdateto, txtsearchval);
+            }
+
+            if (stat.Equals("pending"))
+            {
+                var listdatas = data.ToList().FindAll(e => e.fld_status != "TRANSPORTED").FindAll(e => e.fld_status != "CANCELLED").OrderByDescending(o => o.fld_prio).ThenBy(o => o.fld_pickdt).ToList();
+                data = listdatas;
+            }
+            else if (stat.Equals("transported"))
+            {
+                var listdatas = data.ToList().FindAll(e => e.fld_status == "TRANSPORTED");
+                data = listdatas;
+            }
+            else if (stat.Equals("cancelled"))
+            {
+                var listdatas = data.ToList().FindAll(e => e.fld_status == "CANCELLED");
+                data = listdatas;
+            }
+
+            await FetchOrderlyRequest();
+
+            HideSkeleton = true;
+
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.ToString(), Severity.Error);
+        }
+    }
+
+    private async Task FetchOrderlyRequest()
+    {
+        var fetchedencoding = await GetFetchOrderlyAsync(amount: 20);
+        if (fetchedencoding.Count > 0)
+        {
+            datainfreq.AddRange(fetchedencoding); // Make sure to use AddRange() to append the new items
+
+        }
+        StateHasChanged();
+
+    }
+
+    public Task<List<RequestHeaderDto>> GetFetchOrderlyAsync(int amount = 10)
+    {
+        try
+        {
+            //Console.WriteLine("Amount : " + amount + " --- INDEX : " + index);
+            //PageName = "1-0 of 0";
+
+            //return Task.FromResult(data.ToList().GetRange(Convert.ToInt32(index), amount).ToList());
+            if (data.ToList().Count == 0)
+            {
+                List<RequestHeaderDto> listvalempty = new List<RequestHeaderDto>();
+                return Task.FromResult(listvalempty);
+            }
+            else
+            {
+                int rmnval = 0;
+                rmnval = data.ToList().Count - Convert.ToInt32(index);
+                if (rmnval <= amount)
+                {
+                    int oldindex = index;
+                    index += rmnval;
+                    return Task.FromResult(data.ToList().GetRange(oldindex, rmnval).ToList());
+
+                }
+                else if (rmnval == 0)
+                {
+                    List<RequestHeaderDto> listvalempty = new List<RequestHeaderDto>();
+                    return Task.FromResult(listvalempty);
+                }
+                else
+                {
+                    int oldindex = index;
+                    index += amount;
+                    return Task.FromResult(data.ToList().GetRange(Convert.ToInt32(oldindex), amount).ToList());
+
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            List<RequestHeaderDto> listvalempty = new List<RequestHeaderDto>();
+            return Task.FromResult(listvalempty);
+        }
+
+    }
+
+    private void ShowBtnPress(string request_id)
+    {
+        Navigation.NavigateTo("/managerequest/" + request_id);
+    }
+
+    public void clickEditInfo(string request_id)
+    {
+        Navigation.NavigateTo("/createrequest/" + request_id + "/{}/{}/{}/N/{}/{}/{}/{}/{}");
+        StateHasChanged();
+    }
+
+}

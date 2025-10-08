@@ -1,0 +1,81 @@
+﻿@using BlazorBarcodeScanner.ZXing.JS;
+@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+<MudDialog>
+    <DialogContent>
+        <MudGrid Justify="Justify.Center">
+            <MudItem xs="12" md="12" Class="my-auto">
+                <MudText Align="Align.Center" Style=@CHHBGColors.Primary_1_forecolor Typo="Typo.body1">@dtoqr.HeaderName</MudText>
+            </MudItem>
+            <MudItem xs="1" sm="2" md="2">
+
+            </MudItem>
+            <MudItem xs="11" sm="10" md="10">
+                <BlazorBarcodeScanner.ZXing.JS.BarcodeReader @ref="_reader"
+                                                             Title=""
+                                                             ShowResult="false"
+                                                             StartCameraAutomatically="true"
+                                                             ShowStart="false"
+                                                             ShowReset="false"
+                                                             ShowToggleTorch="false"
+                                                             ShowVideoDeviceList="false"
+                                                             VideoHeight="250"
+                                                             VideoWidth="250"
+                                                             OnBarcodeReceived="LocalReceivedBarcodeText" />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="6">
+                <MudTextField @bind-Value=@dtoqr.Destination Label="Floor Number" ReadOnly="true" />
+            </MudItem>
+            <MudItem xs="12" sm="6" md="6">
+                <MudTextField @bind-Value="@LocalBarcodeText" TextChanged="@((string newvalue) => TextChangeValueFromBarCode(newvalue))" Label="Floor QR Code" ReadOnly="true" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" OnClick="Close">Close</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [Parameter] public QRCodeDto dtoqr { get; set; }
+    public string Username { get; set; }
+    public string Password { get; set; }
+
+    private BarcodeReader _reader;
+
+    private string LocalBarcodeText;
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    void Close() => MudDialog.Close(DialogResult.Ok(true));
+
+    private void ShowBtnPress(string fld_id, string fld_name)
+    {
+        //In a real world scenario this bool would probably be a service to delete the item from api/database
+        Snackbar.Add(fld_name + " was assigned.", Severity.Success);
+        MudDialog.Close(DialogResult.Ok(fld_id));
+    }
+
+    private async void LocalReceivedBarcodeText(BarcodeReceivedEventArgs args)
+    {
+        await InvokeAsync(() =>
+        {
+            this.LocalBarcodeText = args.BarcodeText;
+            StateHasChanged();
+
+        });
+    }
+
+    private void TextChangeValueFromBarCode(string newvalue)
+    {
+        this.LocalBarcodeText = newvalue;
+
+        if (LocalBarcodeText.Equals(dtoqr.Destination))
+        {
+            MudDialog.Close(DialogResult.Ok("VALIDATED"));
+        }
+        else
+        {
+            Snackbar.Add("QR Code doesn't match. QR Code Value : " + newvalue, Severity.Error);
+        }
+    }
+}

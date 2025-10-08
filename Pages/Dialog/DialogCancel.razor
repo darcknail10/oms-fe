@@ -1,0 +1,45 @@
+﻿@using OMS_WASM.Enum
+
+<MudDialog>
+    <DialogContent>
+        <MudGrid Justify="Justify.Center">
+            <MudItem xs="12" md="12" Class="my-auto">
+                <MudText Align="Align.Center" Color="Color.Error" Typo="Typo.body2">Cancel Request</MudText>
+            </MudItem>
+            <MudItem md="12" sm="12" xs="12">
+                <MudTextField T="string" Label="Reason/s" @bind-Value="@reasons" Variant="Variant.Outlined" Lines="6" />
+            </MudItem>
+            <MudItem md="6" sm="6" xs="6">
+                <MudButton Variant="Variant.Filled" OnClick="Close" FullWidth="true" Color="Color.Warning">Close</MudButton>
+            </MudItem>
+            <MudItem md="6" sm="6" xs="6">
+                <MudButton Variant="Variant.Filled" OnClick="ShowBtnPress" FullWidth="true" Style=@CHHBGColors.Primary_1_bg_and_forecolor>Confirm</MudButton>
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+</MudDialog>
+
+@code {
+    public string reasons { get; set; } = "";
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    void Close() => MudDialog.Close(DialogResult.Ok(true));
+
+    private void ShowBtnPress()
+    {
+        try
+        {
+            if (reasons.Length > 0)
+            {
+                MudDialog.Close(DialogResult.Ok(reasons));
+            }
+
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add("Error : " + ex.ToString(), Severity.Error);
+        }
+        //In a real world scenario this bool would probably be a service to delete the item from api/database
+
+    }
+}

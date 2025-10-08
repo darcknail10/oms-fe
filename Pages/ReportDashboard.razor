@@ -1,0 +1,208 @@
+﻿@page "/reportdashboard"
+@using OMS_WASM.DTO
+@using OMS_WASM.Services.RequestHeader
+@inject IRequestHeaderService _reqService
+<br />
+<MudText Color="Color.Default" Typo="Typo.h4">Report Dashboard</MudText>
+<br />
+<br />
+
+<MudHidden Breakpoint="Breakpoint.MdAndUp" Invert="true">
+    <MudPaper Elevation="10" Class="pa-4">
+        <MudGrid Spacing="1">
+            <MudItem md="4" sm="4" xs="12">
+                <MudDatePicker Label="Date From" Editable="true" @bind-Date="@datefrom" Variant="Variant.Outlined" Placeholder="Date From" />
+            </MudItem>
+            <MudItem md="4" sm="4" xs="12">
+                <MudDatePicker Label="Date To" Editable="true" @bind-Date="@dateto" Variant="Variant.Outlined" Placeholder="Date To" />
+            </MudItem>
+            <MudItem md="4" sm="4" xs="12">
+                <MudButton OnClick="clickSearch" FullWidth="true" Variant="Variant.Filled" EndIcon="@Icons.Material.Filled.Search" Color="Color.Primary" Size="Size.Large" Style="background-color: #275228; color: white; height: 62px;">Search</MudButton>
+            </MudItem>
+        </MudGrid>
+    </MudPaper>
+</MudHidden>
+
+
+<MudHidden Breakpoint="Breakpoint.SmAndDown" Invert="true">
+    <MudExpansionPanels>
+        <MudExpansionPanel Text="Search" IsInitiallyExpanded="true">
+            <MudGrid>
+                <MudItem sm="6" xs="12">
+                    <MudDatePicker Label="Date From" Editable="true" @bind-Date="@datefrom" Variant="Variant.Outlined" Placeholder="Date From" />
+                </MudItem>
+                <MudItem sm="6" xs="12">
+                    <MudDatePicker Label="Date To" Editable="true" @bind-Date="@dateto" Variant="Variant.Outlined" Placeholder="Date To" />
+                </MudItem>
+                <MudItem sm="12" xs="12">
+                    @*<MudButton FullWidth="true" Variant="Variant.Filled" EndIcon="@Icons.Material.Filled.Search" Color="Color.Primary" Size="Size.Large">Search</MudButton>*@
+                    <MudButton OnClick="clickSearch" FullWidth="true" Variant="Variant.Filled" EndIcon="@Icons.Material.Filled.Search" Color="Color.Primary" Size="Size.Large" Style="background-color: #275228; color: white; height: 62px;">Search</MudButton>
+                </MudItem>
+            </MudGrid>
+        </MudExpansionPanel>
+    </MudExpansionPanels>
+</MudHidden>
+
+@if (listreports.Count == 0)
+{
+
+}
+else
+{
+    <br />
+    <br />
+    <MudGrid Justify="Justify.Center">
+        <MudItem md="12" sm="12" xs="12">
+            <MudChart ChartType="ChartType.Donut" Width="100%" Height="300px" InputData="@data" InputLabels="@labels">
+                <CustomGraphics>
+                    <text class="donut-inner-text" x="47%" y="35%" dominant-baseline="middle" text-anchor="middle" fill="black" font-family="Helvetica" font-size="20">Overall Request</text>
+                    <text class="donut-inner-text" x="47%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="black" font-family="Helvetica" font-size="50">@data.Sum().ToString()</text>
+                </CustomGraphics>
+            </MudChart>
+        </MudItem>
+        <MudItem md="12" sm="12" xs="12">
+            <MudButton OnClick="(() => onClickExcelver2(excelreport))" FullWidth="true" Variant="Variant.Filled" EndIcon="@Icons.Material.Filled.Newspaper" Color="Color.Primary" Size="Size.Large" Style="background-color: #275228; color: white; height: 62px; ">Excel Final</MudButton>
+        </MudItem>
+    </MudGrid>
+    @*     <MudGrid>
+        <MudItem xs="12" sm="12" md="12">
+            <MudChart ChartType="ChartType.Line" ChartSeries="@Series" @bind-SelectedIndex="Index" XAxisLabels="@XAxisLabels" Width="100%" Height="350px" ChartOptions="chartOptions"></MudChart>
+        </MudItem>
+    </MudGrid> *@
+}
+
+@code {
+    private DateTime? datefrom { get; set; }
+    private DateTime? dateto { get; set; }
+    private string searchval { get; set; } = "010";
+    private string indicator { get; set; } = "ALL";
+
+    string user_role = "";
+    string site = "";
+    string user_created = "";
+
+    public double[] data = new double[] { 0 };
+    public string[] labels = new string[] { "TRANSPORTED" };
+
+    int excelreport = 2;
+    List<RequestHeaderDto> listreports = new List<RequestHeaderDto>();
+    // private int Index = -1;
+    // public ChartOptions chartOptions = new ChartOptions();
+
+    // public List<ChartSeries> Series = new List<ChartSeries>()
+    // {
+    //     new ChartSeries() { Name = "Series 1", Data = new double[] { 90, 79, 72, 69, 62, 62, 55, 65, 70 } },
+    //     new ChartSeries() { Name = "Series 2", Data = new double[] { 10, 41, 35, 51, 49, 62, 69, 91, 148 } },
+    // };
+    public string[] XAxisLabels = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep" };
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            // chartOptions.LineStrokeWidth = 10;
+            StateHasChanged();
+
+            var localval = await _localStorage.GetItemAsync<LoginDto>("User");
+            user_created = localval.username;
+            user_role = localval.role;
+            site = localval.site;
+
+            datefrom = Convert.ToDateTime(DateTime.Now.AddDays(-7).ToString("MM/dd/yyyy"));
+            dateto = Convert.ToDateTime(DateTime.Now.ToString("MM/dd/yyyy"));
+
+            await clickSearch();
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    public async Task clickSearch()
+    {
+        try
+        {
+            string txtdatefrom = Convert.ToDateTime(datefrom).ToString("MM-dd-yyyy");
+            string txtdateto = Convert.ToDateTime(dateto).ToString("MM-dd-yyyy");
+            string txtsearchval = "";
+            if (searchval.Length > 0)
+            {
+                txtsearchval = searchval;
+            }
+            else
+            {
+                txtsearchval = "010";
+            }
+
+            var resp = await _reqService.GetOrderlyAdminRequest(indicator, site, txtdatefrom, txtdateto, txtsearchval);
+            if (resp.Data != null)
+            {
+                listreports = resp.Data;
+            }
+
+
+            await FetchDataToChart();
+            //StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+
+        }
+        finally
+        {
+            StateHasChanged();
+        }
+    }
+
+    private async Task FetchDataToChart()
+    {
+        var q = listreports.GroupBy(x => x.fld_status)
+            .Select(x => new
+            {
+                Count = x.Count(),
+                Name = x.Key
+            })
+            .OrderByDescending(x => x.Count);
+
+        var listty = q.ToList();
+
+        data = listty.Select(x => Convert.ToDouble(x.Count)).ToArray();
+        labels = listty.Select(x => (x.Name + "-" + x.Count)).ToArray();
+
+        await Task.Delay(100);
+    }
+    public async Task onClickExcelver2(int reportType)
+    {
+        string txtdatefrom = Convert.ToDateTime(datefrom).ToString("MM-dd-yyyy");
+        string txtdateto = Convert.ToDateTime(dateto).ToString("MM-dd-yyyy");
+        string txtsearchval = "";
+        if (searchval.Length > 0)
+        {
+            txtsearchval = searchval;
+        }
+        else
+        {
+            txtsearchval = "010";
+        }
+
+        //Navigation.NavigateTo($"/api/Report/GetReportExcel/{reportType}/{txtsearchval}/{txtdatefrom}/{txtdateto}/{site}", forceLoad: true);
+
+
+        // if (await jsrntime.InvokeAsync<bool>("confirm", $"Confirm Download ?"))
+        // {
+        //     IsDownloadStart = 1;
+        //     StateHasChanged();
+
+        //     var response = await Http.GetAsync($"/api/ReportExcel/DownloadExcelver2/GetReportExcel/{reportType}/{txtsearchval}/{txtdatefrom}/{txtdateto}/{site}");
+        //     response.EnsureSuccessStatusCode();
+
+        //     var filebytes = await response.Content.ReadAsByteArrayAsync();
+
+        //     var filename = $"OrderlyReport.xlsx";
+        //     await jsrntime.InvokeAsync<object>("saveAsFile", filename, Convert.ToBase64String(filebytes));
+        //     IsDownloadStart = 2;
+        // }
+
+
+    }
+}

@@ -1,0 +1,482 @@
+﻿@using Microsoft.AspNetCore.Http.Connections
+@using Microsoft.AspNetCore.SignalR.Client
+@using MudBlazor.Services
+@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+@using OMS_WASM.Services.Notification
+@using OMS_WASM.Services.OrderlyStaff
+@using OMS_WASM.Services.Assignment
+@using OMS_WASM.Services.ProfilePic
+@inject INotificationService _notifService
+@inject IOrderlyStaffService _orderlyService
+@inject IAssignmentService _assignService
+@inject IProfilePicService _profService
+@inject OMS_WASM.SignalRHttpClient _httpClient
+@* @implements IAsyncDisposable *@
+
+<MudDialog>
+    <DialogContent>
+        <MudContainer Style=@stylecss>
+            <MudGrid Spacing="1">
+                <MudItem sm="12" md="12" xs="12">
+                    <MudText Class="pt-2 pl-3" Color="Color.Default" Typo="Typo.body2"><strong>Orderly Staff (Available)</strong></MudText>
+                </MudItem>
+                <br />
+                <br />
+                <MudItem sm="12" md="12" xs="12">
+                    <MudList Dense="true" T="object">
+                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.Task" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                            Overall Pending Request : <strong>@overallcounter.ToString()</strong>
+                        </MudListItem>
+                        <MudListItem IconSize="Size.Small" Icon="@Icons.Material.Filled.Assignment" IconColor="Color.Default" Style="padding-top:0px;padding-bottom:0px;">
+                            Overall Assigned Request : <strong>@overallcounterassigned.ToString()</strong>
+                        </MudListItem>
+                    </MudList>
+                </MudItem>
+
+                @foreach (OrderlyAssignedDto staff in listodrass)
+                {
+                    <MudItem sm="12" md="12" xs="12">
+                        <MudCard>
+                            <MudCardHeader Style=@CHHBGColors.CARD_BG_WHITE_TEXT>
+                                <CardHeaderAvatar>
+                                    <MudAvatar Color="Color.Default" Variant="Variant.Outlined">
+                                        @if (staff.base64string == null)
+                                        {
+                                            <MudImage Src="images/blankimages.jpg" Style="width:55px;"></MudImage>
+                                        }
+                                        else if (staff.base64string == "")
+                                        {
+                                            <MudImage Src="images/blankimages.jpg" Style="width:55px;"></MudImage>
+                                        }
+                                        else
+                                        {
+                                            <MudImage Src="@staff.base64string" Style="width:55px;"></MudImage>
+                                        }
+                                    </MudAvatar>
+                                </CardHeaderAvatar>
+                                <CardHeaderContent>
+                                    <MudText Class="font-weight-bold" Typo="Typo.body1">@staff.fld_name</MudText>
+                                    @if (@staff.fld_count == 0)
+                                    {
+                                        <MudText Typo="Typo.body2">Status : <strong>Available</strong></MudText>
+                                    }
+                                    else
+                                    {
+                                        <MudText Typo="Typo.body2">Status : <strong>Transporting</strong></MudText>
+                                    }
+
+                                </CardHeaderContent>
+                                <CardHeaderActions>
+                                    @if (@staff.fld_count == 0)
+                                    {
+                                        @if (role == EnumUserRole.USERADMIN)
+                                        {
+                                            <MudCheckBox @bind-Value="@staff.fld_check" Style=@CHHBGColors.Primary_1_forecolor></MudCheckBox>
+                                          @*   <MudCheckBox T="bool" @bind-Checked="@staff.fld_check" Size="Size.Medium" Style=@CHHBGColors.Primary_1_forecolor /> *@
+                                        }
+
+                                    }
+                                </CardHeaderActions>
+                            </MudCardHeader>
+                        </MudCard>
+                    </MudItem>
+                }
+            </MudGrid>
+        </MudContainer>
+
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Primary" OnClick="ClickSubmit">Ok</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    private List<OrderlyAssignedDto> listodrass = new List<OrderlyAssignedDto>();
+
+    private List<OrderlyStaffDto> listodrstaff = new List<OrderlyStaffDto>();
+    private IEnumerable<OrderlyStaffDto> pagedData;
+    private MudTable<OrderlyStaffDto> table;
+
+    private int totalItems;
+    private string searchString = null;
+
+    private HubConnection hubConnection;
+
+    [CascadingParameter] IMudDialogInstance MudDialog { get; set; }
+    void Close() => MudDialog.Close(DialogResult.Ok(true));
+
+    LoginDto tbllogin = new LoginDto();
+    public string user_site { get; set; }
+    public string role { get; set; } = "";
+    public string username { get; set; } = "";
+
+    List<AssignmentDto> listpendingass = new List<AssignmentDto>();
+    // [Inject]
+    // public IResizeService ResizeService { get; set; }
+    int sswidth = 0;
+    int ssheight = 0;
+    string stylecss = "max-height: 500px; overflow-y: scroll";
+
+    private Guid _subscriptionId;
+
+    private int overallcounter = 0;
+    private int overallcounterassigned = 0;
+    // protected override async Task OnAfterRenderAsync(bool firstRender)
+    // {
+    //     //firstRender = true;
+    //     if (firstRender)
+    //     {
+    //         _subscriptionId = await ResizeService.Subscribe((size) =>
+    //         {
+    //             sswidth = size.Width;
+    //             ssheight = size.Height;
+    //             InvokeAsync(StateHasChanged);
+    //         }, new ResizeOptions
+    //         {
+    //             ReportRate = 50,
+    //             NotifyOnBreakpointOnly = false,
+    //         });
+
+    //         var size = await ResizeService.GetBrowserWindowSize();
+    //         ssheight = size.Height-100;
+    //         sswidth = size.Width-10;
+    //         stylecss = "max-height: " + ssheight +  "px; overflow-y: scroll";
+    //         StateHasChanged();
+    //     }
+
+    //     await base.OnAfterRenderAsync(firstRender);
+    // }
+
+    // public async ValueTask DisposeAsync() => await ResizeService.Unsubscribe(_subscriptionId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            listodrass = new List<OrderlyAssignedDto>();
+
+            try
+            {
+                tbllogin = await _localStorage.GetItemAsync<LoginDto>("User");
+                role = tbllogin.role;
+                username = tbllogin.username;
+                user_site = tbllogin.site;
+
+            }
+            catch (Exception ex)
+            {
+
+            }
+
+            try
+            {
+                 listodrstaff = await _orderlyService.GetAllOrderlyStaffWithSite(user_site);
+                listodrstaff = listodrstaff.FindAll(f => f.fld_remarks == "AVAILABLE").ToList();
+            }
+            catch(Exception ex)
+            {
+
+            }
+
+
+            try
+            {
+                 listpendingass = await _assignService.GetAllStaffWithPending(user_site);
+            }
+            catch (Exception ex)
+            {
+                listpendingass = new List<AssignmentDto>();
+            }
+
+            overallcounterassigned = 0;
+            string concatstringusers = "";
+            foreach (OrderlyStaffDto staffz in listodrstaff)
+            {
+                OrderlyAssignedDto dtoodrass = new OrderlyAssignedDto();
+                dtoodrass.fld_Id = staffz.fld_Id;
+                dtoodrass.fld_name = staffz.fld_name;
+                dtoodrass.fld_check = false;
+
+                concatstringusers += staffz.fld_Id + ":";
+
+                int tempcount = 0;
+                try
+                {
+                    if (listpendingass.Count > 0)
+                    {
+                        try
+                        {
+                            tempcount = listpendingass.FindAll(e => e.fld_userId == staffz.fld_Id).Count();
+                            if (tempcount > 0)
+                            {
+                                dtoodrass.fld_count = tempcount;
+                                //dtoodrass.fld_count = 0;
+                                //dtoodrass.fld_remarks = "NOT AVAILABLE";
+                                overallcounterassigned += dtoodrass.fld_count;
+                            }
+                            else
+                            {
+                                dtoodrass.fld_count = 0;
+                                ////dtoodrass.fld_remarks = "AVAILABLE";
+                            }
+                        }
+                        catch (Exception ex)
+                        {
+                            dtoodrass.fld_count = 0;
+                            //dtoodrass.fld_remarks = "AVAILABLE";
+                        }
+                    }
+                    else
+                    {
+                        dtoodrass.fld_count = 0;
+                        //dtoodrass.fld_remarks = "AVAILABLE";
+                    }
+                    dtoodrass.fld_remarks = staffz.fld_remarks;
+                }
+                catch (Exception ex)
+                {
+
+                }
+
+                listodrass.Add(dtoodrass);
+            }
+
+            if (concatstringusers.Length > 0)
+            {
+                concatstringusers = concatstringusers.Remove(concatstringusers.Length - 1, 1);
+                var listfilebyte = await _profService.LoadImages(concatstringusers);
+
+                LoadImagePerUserAssgn(listfilebyte);
+            }
+
+            try
+            {
+                var listreqheaders = await _notifService.GetAllRequestNotifHeaderPending(user_site);
+                if (listreqheaders.Count > 0)
+                {
+                    overallcounter = listreqheaders.Count();
+                }
+                else
+                {
+                    overallcounter = 0;
+                    //countreq = 0;
+                }
+            }
+            catch (Exception ex)
+            {
+                //countnotif = 0;
+                //countreq = 0;
+            }
+            StateHasChanged();
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+
+        await connectSignalR();
+    }
+    public void LoadImagePerUserAssgn(List<FileByteArrayObject> listfilebyte)
+    {
+        try
+        {
+            foreach (FileByteArrayObject filebytez in listfilebyte)
+            {
+                foreach (var tmln in listodrass.Where(x => x.fld_Id == filebytez.UserID))
+                {
+                    tmln.base64string = filebytez.Base64string;
+                }
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+    private async Task<TableData<OrderlyStaffDto>> ServerReload(TableState state)
+    {
+        if (MudDialog is not null)
+        {
+            var options = MudDialog.Options with { FullWidth = !(MudDialog.Options.FullWidth ?? true) };
+            await MudDialog.SetOptionsAsync(options);
+        }
+
+        IEnumerable<OrderlyStaffDto> data = await _orderlyService.GetAllOrderlyStaff();
+        await Task.Delay(300);
+        data = data.Where(element =>
+        {
+            if (string.IsNullOrWhiteSpace(searchString))
+                return true;
+            if (element.fld_Id.ToString().Contains(searchString, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (element.fld_name.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+                return true;
+            if (element.fld_remarks.Contains(searchString, StringComparison.OrdinalIgnoreCase))
+                return true;
+            return false;
+        }).ToArray();
+        totalItems = data.Count();
+        switch (state.SortLabel)
+        {
+            case "id_field":
+                data = data.OrderByDirection(state.SortDirection, o => o.fld_Id);
+                break;
+            case "emp_field":
+                data = data.OrderByDirection(state.SortDirection, o => o.fld_name);
+                break;
+            case "rem_field":
+                data = data.OrderByDirection(state.SortDirection, o => o.fld_remarks);
+                break;
+        }
+
+        pagedData = data.Skip(state.Page * state.PageSize).Take(state.PageSize).ToArray();
+        return new TableData<OrderlyStaffDto>() { TotalItems = totalItems, Items = pagedData };
+    }
+
+    private void OnSearch(string text)
+    {
+        searchString = text;
+        table.ReloadServerData();
+    }
+
+    private void ShowBtnPress(string fld_id, string fld_name, string fld_remarks)
+    {
+        //In a real world scenario this bool would probably be a service to delete the item from api/database
+        if (fld_remarks.Equals("AVAILABLE"))
+        {
+            //Snackbar.Add(fld_name + " was assigned.", Severity.Success);
+            MudDialog.Close(DialogResult.Ok(fld_id));
+        }
+        else
+        {
+            Snackbar.Add(fld_name + " cannot be assined due to pending task.", Severity.Error);
+        }
+
+    }
+
+    private void ClickSubmit()
+    {
+        string usersselected = "";
+        foreach (OrderlyAssignedDto dtoass in listodrass)
+        {
+            if (dtoass.fld_check.Equals(true))
+            {
+                usersselected += dtoass.fld_Id + ":";
+            }
+        }
+
+        if (usersselected.Length > 0)
+        {
+            usersselected = usersselected.Remove(usersselected.Length - 1, 1);
+            string tempuser = usersselected.Replace(":", ",");
+            MudDialog.Close(DialogResult.Ok(usersselected));
+        }
+        else
+        {
+            if(role == EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN)
+            {
+                Snackbar.Add("No selected records found.", Severity.Warning);
+            }
+
+            MudDialog.Close(DialogResult.Ok(true));
+        }
+        //usersselected
+
+    }
+
+    private void SelectedUser()
+    {
+
+    }
+
+    public async Task connectSignalR()
+    {
+        try
+        {
+            // hubConnection = new HubConnectionBuilder().WithUrl(Navigation.ToAbsoluteUri("/broadcastHub")).WithAutomaticReconnect().Build();
+            hubConnection = new HubConnectionBuilder() { }
+           .WithUrl(Navigation.ToAbsoluteUri(_httpClient.BaseAddress.ToString()), options =>
+           {
+               options.Transports = HttpTransportType.LongPolling;
+           })
+           .WithAutomaticReconnect()
+           .Build();
+
+            await hubConnection.StartAsync();
+
+            hubConnection.On<string, string, string, string, string>("ReceiveMessageNotifications", (reqzid, reqzstat, user, userrole, site) =>
+            {
+                CallLoadDataNotifications(reqzid, reqzstat, user, userrole, site);
+                StateHasChanged();
+            });
+            
+            //await hubConnection2.SendAsync("SendMessageNotifications", user,userrole);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+    }
+
+    private void CallLoadDataNotifications(string reqzid, string reqzstat, string user, string userrole, string site)
+    {
+        Task.Run(async () =>
+        {
+            await LoadDataNotifications(reqzid, reqzstat, user, userrole, site);
+        });
+    }
+
+    protected async Task LoadDataNotifications(string reqzid, string reqzstat, string user, string userrole, string site)
+    {
+        try
+        {
+            if (user_site == site)
+            {
+
+                if (role == EnumUserRole.USERADMIN && userrole == EnumUserRole.USERNORMAL)
+                {
+                    user = user.Trim();
+                    var listassign = await _notifService.GetAllRequestAccToOrderlyAll(site);
+
+                    if (listassign.Count > 0)
+                    {
+                        int tempass = 0;
+                        tempass = listassign.FindAll(e => e.fld_userId == user).Count();
+                        //listodrass = listassign.Find
+                        foreach (OrderlyAssignedDto temptbl in listodrass)
+                        {
+                            if (temptbl.fld_Id == user)
+                            {
+                                temptbl.fld_count = tempass;
+                                if (tempass > 0)
+                                {
+                                    temptbl.fld_count = tempass;
+                                    temptbl.fld_remarks = "NOT AVAILABLE";
+                                }
+                                else
+                                {
+                                    temptbl.fld_count = 0;
+                                    temptbl.fld_remarks = "AVAILABLE";
+                                }
+                            }
+                        }
+                        StateHasChanged();
+                    }
+                    else
+                    {
+
+                    }
+                }
+            }
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+
+    }
+}

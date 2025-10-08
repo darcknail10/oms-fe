@@ -1,0 +1,1362 @@
+﻿@using Microsoft.AspNetCore.Http.Connections
+@using Microsoft.AspNetCore.SignalR.Client 
+@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+@using OMS_WASM.Pages.Dialog
+@using OMS_WASM.Services.Login
+@using OMS_WASM.Services.RequestHeader
+@using OMS_WASM.Services.RequestType
+@using OMS_WASM.Services.LocationType
+@using OMS_WASM.Services.TransportMode
+@using OMS_WASM.Services.Room
+@using OMS_WASM.Services.CHHFloor
+@using OMS_WASM.Services.Assignment
+@using OMS_WASM.Services.Notification
+@inject ILoginService _loginService
+@inject IRequestHeaderService _reqHeadService
+@inject IRequestTypeService _reqTypeService
+@inject ILocationTypeService _locTypeService
+@inject ITransportModeService _transModeService
+@inject IRoomService _roomService
+@inject ICHHFloorService _chhFloorService
+@inject IAssignmentService _assignService
+@inject INotificationService _notifService
+@inject OMS_WASM.SignalRHttpClient _httpClient
+@page "/createrequest/{pr_reqid}/{pr_accnum}/{pr_patname}/{pr_bday}/{pr_btr}/{pr_locationtype}/{pr_floorno}/{pr_room_no}/{pr_site}/{pr_loguser}"
+<br />
+<MudGrid Spacing="0">
+    <MudItem Class="d-flex align-start flex-grow-1 gap-4" sm="12" md="12" xs="12">
+        <MudFab OnClick="clickBackButton" Size="Size.Small" Color="Color.Primary" StartIcon="@Icons.Material.Filled.ArrowBack" />
+        <MudText Class="pt-2 pl-3" Color="Color.Default" Typo="Typo.h5">@headerTitle</MudText>
+    </MudItem>
+</MudGrid>
+<br />
+<br />
+<MudGrid Justify="Justify.Center" Spacing="1">
+    <MudItem xs="12" sm="12" md="12">
+        <MudPaper Elevation="10" Class="pa-4">
+            <MudGrid Spacing="1">
+                <MudItem md="6" sm="12" xs="12">
+                    <MudTextField Error="@flagErrorPatname" ErrorText="@ErrorPatnamemsg" Immediate="true" TextChanged="()=>OnValueChangedPatient(dto_rhdr.PatientName)" Required="true" RequiredError="Patient Fullname is required!" @bind-Value="@dto_rhdr.PatientName" HelperText="Lastname, Firstname MI" Placeholder="Lastname, Firstname MI" Label="Patient Name" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem md="3" sm="6" xs="12">
+                    <MudTextField @bind-Value="@dto_rhdr.Account_No" Label="Account No" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem md="3" sm="6" xs="12">
+                    <MudDatePicker Label="DOB" Editable="true" @bind-Date="@dto_rhdr.Date_Of_Birth" Variant="Variant.Outlined" Placeholder="MM/dd/yyyy" />
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" sm="12" md="12">
+        <MudPaper Elevation="10" Class="pa-4">
+            <MudGrid Spacing="1">
+                <MudItem xs="12" sm="12" md="4">
+                    <MudSelect Value="@dto_rhdr.FROM_Location_Type" ValueChanged="@((string newvalue) => OnValueChangedFromLoc(newvalue))" Label="(FROM) Location Type" Variant="Variant.Outlined">
+                        @foreach (LocationTypeDto lctype in listtbl_lctype)
+                        {
+                            <MudSelectItem Value="@lctype.fld_locationTypeId">@lctype.fld_locationTypeDesc</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="12" md="4">
+                    <MudSelect Value="@dto_rhdr.FROM_Floor" ValueChanged="@((string newvalue) => OnValueChangedFromFloor(newvalue))" Label="(FROM) Floor" Variant="Variant.Outlined">
+                        @foreach (CHHFloorsDto chhflr in listSelectedchhfloorsFROM)
+                        {
+                            <MudSelectItem Value="@chhflr.fld_floorNo">@chhflr.fld_floorNo</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="12" md="4">
+                    <MudSelect @bind-Value="@dto_rhdr.FROM_Room_Loc" Label="(FROM) Room/Location" Variant="Variant.Outlined">
+                        @foreach (RoomsDto rooms in listSelectedroomsFROM)
+                        {
+                            <MudSelectItem Value="@rooms.fld_locationTypeDetId">@rooms.fld_room_no</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    </MudItem>
+    <MudItem xs="12" sm="12" md="12">
+        <MudPaper Elevation="10" Class="pa-4">
+            <MudGrid Spacing="1">
+                <MudItem xs="12" sm="12" md="4">
+                    <MudSelect Value="@dto_rhdr.TO_Location_Type" ValueChanged="@((string newvalue) => OnValueChangedToLoc(newvalue))" Label="(TO) Location Type" Variant="Variant.Outlined">
+                        @foreach (LocationTypeDto lctype in listtbl_lctype)
+                        {
+                            <MudSelectItem Value="@lctype.fld_locationTypeId">@lctype.fld_locationTypeDesc</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="12" md="4">
+                    <MudSelect Disabled=@fl_toflr Value="@dto_rhdr.TO_Floor" ValueChanged="@((string newvalue) => OnValueChangedToFloor(newvalue))" Label="(TO) Floor" Variant="Variant.Outlined">
+                        @foreach (CHHFloorsDto chhflr in listSelectedchhfloorsTO)
+                        {
+                            <MudSelectItem Value="@chhflr.fld_floorNo">@chhflr.fld_floorNo</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem xs="12" sm="12" md="4">
+                    <MudSelect Disabled=@fl_torm @bind-Value="@dto_rhdr.TO_Room_Loc" Label="(TO) Room/Location" Variant="Variant.Outlined">
+                        @foreach (RoomsDto rooms in listSelectedroomsTO)
+                        {
+                            <MudSelectItem Value="@rooms.fld_locationTypeDetId">@rooms.fld_room_no</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    </MudItem>
+
+    <MudItem xs="12" sm="12" md="12">
+        <MudPaper Elevation="10" Class="pa-4">
+            <MudGrid Spacing="1">
+                <MudItem md="4" sm="12" xs="12">
+                    <MudTextField Disabled="true" @bind-Value="@dto_rhdr.Request_ID" Label="Request ID" Variant="Variant.Outlined" />
+                </MudItem>
+                <MudItem md="4" sm="6" xs="12">
+                    <MudDatePicker Label="Pick-up Date" Editable="true" @bind-Date="@dto_rhdr.Pick_Date" Variant="Variant.Outlined" Placeholder="Pick-up Date" />
+                </MudItem>
+                <MudItem md="4" sm="6" xs="12">
+                    <MudTimePicker Label="Pick-up Time" AmPm="true" @bind-Time=@dto_rhdr.Pick_Time Variant="Variant.Outlined" />
+                </MudItem>
+
+                <MudItem md="4" sm="12" xs="12">
+                    <MudSelect @bind-Value="@dto_rhdr.Request_Type" Label="Request Type" Variant="Variant.Outlined">
+                        @foreach (RequestTypeDto rqtype in listtbl_rqtype)
+                        {
+                            <MudSelectItem Value="@rqtype.fld_requestTypeId">@rqtype.fld_requestTypeDesc</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+                <MudItem md="4" sm="12" xs="12">
+                    <MudSelect @bind-Value="@dto_rhdr.Transport_Mode" Label="Transport Mode" Variant="Variant.Outlined">
+                        @foreach (TransportModeDto trmode in listtrmode)
+                        {
+                            <MudSelectItem Value="@trmode.fld_requestTransportModeId">@trmode.fld_requestTransportModeDesc</MudSelectItem>
+                        }
+                    </MudSelect>
+                </MudItem>
+
+                <MudItem md="2" sm="6" xs="12">
+                    @*<MudTextField @bind-Value="ReadOnly" Label="Read Only" Variant="Variant.Outlined" />*@
+                    <MudDatePicker Disabled="true" Label="Request Date" Editable="true" @bind-Date="@dto_rhdr.Request_Date" Variant="Variant.Outlined" Placeholder="Select Date" />
+                </MudItem>
+
+                <MudItem md="2" sm="6" xs="12">
+                    <MudTextField Disabled="true" @bind-Value="@dto_rhdr.Requested_By" Label="Requested By" Variant="Variant.Outlined" />
+                </MudItem>
+
+                <MudItem md="12" sm="12" xs="12">
+                    <MudTextField @bind-Value="@dto_rhdr.Remarks" Label="Remarks" Variant="Variant.Outlined" />
+                </MudItem>
+            </MudGrid>
+        </MudPaper>
+    </MudItem>
+    <br />
+    <br />
+    <br />
+    <MudItem md="6" sm="6" xs="12">
+        <MudButton Disabled="@_processing" ButtonType="ButtonType.Submit" FullWidth="true" Size="Size.Large" Variant="Variant.Filled" OnClick="()=>OnValidSubmit(btnSubmitText)" StartIcon="@Icons.Material.Filled.Save" Style="background-color: #275228 !important; color: #ffffffff !important; height: 62px;">
+            @if (_processing)
+            {
+                <MudProgressCircular Class="ms-n1" Size="Size.Small" Indeterminate="true" />
+                <MudText Typo="Typo.button" Class="ms-2">Processing</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.button">@btnSubmitText</MudText>
+            }
+        </MudButton>
+    </MudItem>
+    @if (visibleCancel)
+    {
+        <MudItem md="6" sm="6" xs="12">
+            <MudButton ButtonType="ButtonType.Submit" FullWidth="true" Size="Size.Large" Variant="Variant.Filled" OnClick="clickCancelBtn" Style="height: 62px;" StartIcon="@Icons.Material.Filled.CancelScheduleSend" Color="Color.Warning">@btnCancelText</MudButton>
+        </MudItem>
+    }
+
+</MudGrid>
+
+<br />
+<br />
+@code {
+
+    public bool visibleCancel { get; set; } = true;
+
+    public string btnSubmitText { get; set; } = "Submit";
+    public string btnCancelText { get; set; } = "Cancel Request";
+    string headerTitle = "New Request";
+
+    [Parameter] public string pr_reqid { get; set; }
+    [Parameter] public string pr_accnum { get; set; }
+    [Parameter] public string pr_patname { get; set; }
+    [Parameter] public string pr_bday { get; set; }
+    [Parameter] public string pr_btr { get; set; }
+    //New added parameter
+    [Parameter] public string pr_locationtype { get; set; }
+    [Parameter] public string pr_floorno { get; set; }
+    [Parameter] public string pr_room_no { get; set; }
+    [Parameter] public string pr_site { get; set; }
+    [Parameter] public string pr_loguser { get; set; }
+
+
+    //MudTabs tabs;
+    public bool fl_frflr { get; set; } = false;
+    public bool fl_frrm { get; set; } = false;
+
+    public bool fl_toflr { get; set; } = false;
+    public bool fl_torm { get; set; } = false;
+
+    public bool flagErrorPatname = true;
+    public string ErrorPatnamemsg = "Not a valid Patient Name format";
+    //models for api from masters
+    List<RequestTypeDto> listtbl_rqtype = new List<RequestTypeDto>();
+    List<LocationTypeDto> listtbl_lctype = new List<LocationTypeDto>();
+    List<CHHFloorsDto> listchhfloors = new List<CHHFloorsDto>();
+    List<RoomsDto> listrooms = new List<RoomsDto>();
+    List<TransportModeDto> listtrmode = new List<TransportModeDto>();
+    List<RequestHeaderDto> listreqhdr = new List<RequestHeaderDto>();
+    string user_created = "ADMIN";
+    string user_role = "";
+    string site = "M";
+
+    //dropdown
+    List<CHHFloorsDto> listSelectedchhfloorsFROM = new List<CHHFloorsDto>();
+    List<RoomsDto> listSelectedroomsFROM = new List<RoomsDto>();
+    List<CHHFloorsDto> listSelectedchhfloorsTO = new List<CHHFloorsDto>();
+    List<RoomsDto> listSelectedroomsTO = new List<RoomsDto>();
+
+
+    RequestHeaderNewDto dto_rhdr = new RequestHeaderNewDto();
+
+    MudForm form;
+    RequestHeaderDto tblhdr = new RequestHeaderDto();
+
+    HubConnection hubConnection;
+
+    private bool _processing = false;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            //Snackbar.Add("Request ID : " + pr_reqid, Severity.Info);
+            pr_reqid = pr_reqid.Replace("{}", "");
+            pr_accnum = pr_accnum.Replace("{}", "");
+            pr_patname = pr_patname.Replace("{}", "");
+            pr_bday = pr_bday.Replace("{}", "");
+            pr_btr = pr_btr.Replace("{}", "");
+
+            pr_locationtype = pr_locationtype.Replace("{}", "");
+            pr_floorno = pr_floorno.Replace("{}", "");
+            pr_room_no = pr_room_no.Replace("{}", "");
+            pr_site = pr_site.Replace("{}", "");
+            pr_loguser = pr_loguser.Replace("{}", "");
+
+
+            listtbl_rqtype = await _reqTypeService.GetAllRequestType();
+            listtbl_lctype = await _locTypeService.GetAllLocationType();
+            listtrmode = await _transModeService.GetAllTransportModes();
+
+            listSelectedchhfloorsFROM = listchhfloors;
+            listSelectedchhfloorsTO = listchhfloors;
+            listSelectedroomsFROM = listrooms;
+            listSelectedroomsTO = listrooms;
+
+            if (pr_reqid.Length > 0)
+            {
+                //Edit Request or Back To Room
+
+                var localval = await _localStorage.GetItemAsync<LoginDto>("User");
+                user_created = localval.username;
+                user_role = localval.role;
+                site = localval.site;
+
+                listreqhdr = await _reqHeadService.getAllRequestHeaderSearch(pr_reqid);
+                if (listreqhdr.Count > 0)
+                {
+                    foreach (RequestHeaderDto hdr in listreqhdr)
+                    {
+                        dto_rhdr.Transport_Mode = hdr.fld_requestTransportModeId;
+                        //dto_rhdr.Request_Type = "RT-4";
+                        dto_rhdr.PatientName = hdr.fld_patientName;
+                        dto_rhdr.Account_No = hdr.fld_accountNumber;
+
+                        try
+                        {
+                            dto_rhdr.Date_Of_Birth = Convert.ToDateTime(hdr.fld_bday);
+                        }
+                        catch (Exception ex)
+                        {
+                            dto_rhdr.Date_Of_Birth = null;
+                        }
+
+
+                        //Edit Request
+                        if (pr_btr.Equals("N"))
+                        {
+                            //FOR EDIT OF REQUEST
+                            headerTitle = "Modify Request";
+                            dto_rhdr.Request_ID = hdr.fld_requestId;
+                            dto_rhdr.Request_Type = hdr.fld_requestTypeId;
+                            dto_rhdr.FROM_Location_Type = hdr.fld_FromlocationTypeId;
+                            dto_rhdr.FROM_Floor = hdr.fld_fromFloorNo;
+
+                            dto_rhdr.TO_Location_Type = hdr.fld_ToLocationTypeId;
+                            dto_rhdr.TO_Floor = hdr.fld_toFloorNo;
+
+                            fl_frflr = true;
+                            fl_frrm = true;
+
+                            fl_toflr = true;
+                            fl_torm = true;
+
+                            listrooms = await _roomService.GetAllRooms();
+
+                            listSelectedroomsFROM = listrooms;
+                            listSelectedroomsTO = listrooms;
+
+                            dto_rhdr.FROM_Room_Loc = hdr.fld_requestLocationFromId;
+                            dto_rhdr.TO_Room_Loc = hdr.fld_requestLocationToId;
+
+                            dto_rhdr.Request_Date = Convert.ToDateTime(hdr.fld_requestDateTime);
+                            dto_rhdr.Requested_By = hdr.fld_requestedBy;
+
+                            try
+                            {
+                                dto_rhdr.Pick_Date = Convert.ToDateTime(hdr.fld_pickdt);
+                            }
+                            catch (Exception ex)
+                            {
+                                dto_rhdr.Pick_Date = null;
+                            }
+
+                            try
+                            {
+                                dto_rhdr.Pick_Time = new TimeSpan(Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("HH")), Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("mm")), Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("ss")));
+                            }
+                            catch (Exception ex)
+                            {
+                                dto_rhdr.Pick_Time = null;
+                            }
+
+                        }
+                        //Back to room
+                        else if (pr_btr.Equals("Y"))
+                        {
+                            visibleCancel = false;
+                            headerTitle = "Back to Room Request";
+
+                            dto_rhdr.Request_Type = "RT-7";
+                            dto_rhdr.FROM_Location_Type = hdr.fld_ToLocationTypeId;
+                            dto_rhdr.FROM_Floor = hdr.fld_toFloorNo;
+
+                            dto_rhdr.TO_Location_Type = hdr.fld_FromlocationTypeId;
+                            dto_rhdr.TO_Floor = hdr.fld_fromFloorNo;
+
+                            fl_frflr = true;
+                            fl_frrm = true;
+
+                            fl_toflr = true;
+                            fl_torm = true;
+
+                            listrooms = await _roomService.GetAllRooms();
+
+                            listSelectedroomsFROM = listrooms;
+                            listSelectedroomsTO = listrooms;
+
+                            dto_rhdr.FROM_Room_Loc = hdr.fld_requestLocationToId;
+                            dto_rhdr.TO_Room_Loc = hdr.fld_requestLocationFromId;
+
+                            try
+                            {
+                                dto_rhdr.Pick_Date = DateTime.Now;
+                            }
+                            catch (Exception ex)
+                            {
+                                dto_rhdr.Pick_Date = null;
+                            }
+
+                            try
+                            {
+                                dto_rhdr.Pick_Time = new TimeSpan(Convert.ToInt16(DateTime.Now.ToString("HH")), Convert.ToInt16(DateTime.Now.ToString("mm")), Convert.ToInt16(DateTime.Now.ToString("ss")));
+                            }
+                            catch (Exception ex)
+                            {
+                                dto_rhdr.Pick_Time = null;
+                            }
+
+                            dto_rhdr.Request_Date = DateTime.Now;
+                            dto_rhdr.Requested_By = user_created;
+                        }
+
+                        dto_rhdr.Remarks = hdr.fld_requestRemarks;
+
+                    }
+                }
+                else
+                {
+                    Snackbar.Add("No record found. " + pr_reqid, Severity.Error);
+                }
+
+            }
+            else if (pr_reqid.Length.Equals(0))
+            {
+                visibleCancel = false;
+
+                dto_rhdr.Pick_Time = new TimeSpan(Convert.ToInt16(DateTime.Now.ToString("HH")), Convert.ToInt16(DateTime.Now.ToString("mm")), Convert.ToInt16(DateTime.Now.ToString("ss")));
+                dto_rhdr.Pick_Date = DateTime.Now;
+
+                if (pr_accnum.Length > 0)
+                {
+                    //COMING FROM HIS
+                    dto_rhdr.Pick_Time = new TimeSpan(Convert.ToInt16(DateTime.Now.ToString("HH")), Convert.ToInt16(DateTime.Now.ToString("mm")), Convert.ToInt16(DateTime.Now.ToString("ss")));
+                    pr_loguser = pr_loguser.Trim();
+                    dto_rhdr.Requested_By = pr_loguser;
+                    dto_rhdr.Request_Date = DateTime.Now;
+                    dto_rhdr.Account_No = pr_accnum;
+                    dto_rhdr.PatientName = pr_patname;
+                    dto_rhdr.Date_Of_Birth = Convert.ToDateTime(pr_bday);
+                    site = pr_site;
+                    try
+                    {
+                        LoginDto tblss = new LoginDto();
+                        tblss = await _localStorage.GetItemAsync<LoginDto>("User");
+                        await _localStorage.ClearAsync();
+
+                        await sendOrderlyUserRefresh(tblss.username, pr_site);
+
+                        StateHasChanged();
+                    }
+                    catch (Exception ex)
+                    {
+
+                    }
+                    if (pr_locationtype.Equals("PCU"))
+                    {
+                        dto_rhdr.FROM_Location_Type = "LT-1";
+
+                        try
+                        {
+                            List<RoomsDto> templistrooms = new List<RoomsDto>();
+                            templistrooms = await _roomService.GetLocationTypeDetID(pr_room_no, site);
+
+                            listSelectedchhfloorsFROM = new List<CHHFloorsDto>();
+                            listSelectedchhfloorsFROM = await _chhFloorService.GetChhFloorAccRefNo(dto_rhdr.FROM_Location_Type);
+
+                            if(pr_floorno.Equals("PIC"))
+                            {
+                                pr_floorno = "PICU";
+                            }
+                            else if (pr_floorno.Equals("MIC"))
+                            {
+                                pr_floorno = "MICU";
+                            }
+                            else if (pr_floorno.Equals("NIC"))
+                            {
+                                pr_floorno = "NICU";
+                            }
+
+                            listrooms = new List<RoomsDto>();
+                            listrooms = await _roomService.GetAllRoomsAccordingToSite(pr_room_no, site);
+
+                            listSelectedroomsFROM = listrooms;
+
+                            dto_rhdr.FROM_Room_Loc = templistrooms.First().fld_locationTypeDetId;
+                            dto_rhdr.FROM_Floor = pr_floorno;
+
+                            StateHasChanged();
+                        }
+                        catch (Exception ex)
+                        {
+
+                        }
+
+                    }
+
+                    if (pr_locationtype.Equals("DEPARTMENT"))
+                    {
+                        dto_rhdr.FROM_Location_Type = "LT-2";
+                        try
+                        {
+                            List<RoomsDto> templistrooms = new List<RoomsDto>();
+                            templistrooms = await _roomService.GetLocationTypeDetID(pr_room_no, site);
+
+
+
+                            listSelectedroomsFROM = new List<RoomsDto>();
+                            listSelectedroomsFROM = await _roomService.GetAllRoomsAccToReferenceNum(dto_rhdr.FROM_Location_Type);
+
+                            dto_rhdr.FROM_Room_Loc = templistrooms.First().fld_locationTypeDetId;
+                            dto_rhdr.FROM_Floor = "";
+
+                            StateHasChanged();
+                        }
+                        catch (Exception ex)
+                        {
+
+                        }
+                    }
+
+                }
+                else
+                {
+                    //MANUAL ENCONDING FROM ORDERLY
+                    var localval = await _localStorage.GetItemAsync<LoginDto>("User");
+                    user_created = localval.username;
+                    user_role = localval.role;
+                    site = localval.site;
+
+                    dto_rhdr.Request_Date = DateTime.Now;
+                    dto_rhdr.Requested_By = user_created;
+                }
+            }
+
+            await connectSignalR();
+
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+    }
+
+    private void clickBackButton()
+    {
+        try
+        {
+            if (user_role.Equals(EnumUserRole.USERADMIN) || user_role.Equals(EnumUserRole.USERNORMAL))
+            {
+                Navigation.NavigateTo("/dispreq/pending", forceLoad: true);
+                StateHasChanged();
+            }
+            else
+            {
+                Navigation.NavigateTo("/dispreq/pending:FROM", forceLoad: true);
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+
+        }
+
+    }
+
+    public async Task connectSignalR()
+    {
+        try
+        {
+            // Console.WriteLine("HEHE : " + Navigation.ToAbsoluteUri("/broadcastHub"));
+            // hubConnection = new HubConnectionBuilder().WithUrl(Navigation.ToAbsoluteUri("/BroadcastHub")).WithAutomaticReconnect().Build();
+            hubConnection = new HubConnectionBuilder() { }
+              .WithUrl(Navigation.ToAbsoluteUri(_httpClient.BaseAddress.ToString()), options =>
+              {
+                  options.Transports = HttpTransportType.LongPolling;
+              })
+              .WithAutomaticReconnect()
+              .Build();
+            hubConnection.On<string, string, string, string>("ReceiveUpdatesRequest", (request_id, request_stat, rcv_user, site) =>
+            {
+                CallUpdatesRequestHeader(request_id, request_stat, site);
+            });
+
+
+            await hubConnection.StartAsync();
+            await hubConnection.InvokeAsync("AddToQueGroup", EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN);
+            //await hubConnection.InvokeAsync("AddToQueGroup", EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF);
+            await hubConnection.InvokeAsync("AddToQueGroup", dto_rhdr.FROM_Floor);
+            //await hubConnection.InvokeAsync("AddToQueGroup", dto_rhdr.TO_Floor_Code);
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error Connecting : " + ex.ToString());
+        }
+    }
+
+    private void CallUpdatesRequestHeader(string request_id, string request_stat, string site)
+    {
+        Task.Run(async () =>
+        {
+            await LoadUpdatesRequestHeader(request_id, request_stat, site);
+        });
+    }
+
+    protected async Task LoadUpdatesRequestHeader(string request_id, string request_stat, string site)
+    {
+        try
+        {
+            if (dto_rhdr.Request_ID == request_id)
+            {
+                var listreqhdrz = await _reqHeadService.getAllRequestHeaderSearch(request_id);
+                if (listreqhdrz.Count > 0)
+                {
+                    foreach (RequestHeaderDto hdr in listreqhdrz)
+                    {
+                        dto_rhdr = new RequestHeaderNewDto();
+                        dto_rhdr.Transport_Mode = hdr.fld_requestTransportModeId;
+                        //dto_rhdr.Request_Type = "RT-4";
+                        dto_rhdr.PatientName = hdr.fld_patientName;
+                        dto_rhdr.Account_No = hdr.fld_accountNumber;
+
+                        try
+                        {
+                            dto_rhdr.Date_Of_Birth = Convert.ToDateTime(hdr.fld_bday);
+                        }
+                        catch (Exception ex)
+                        {
+                            dto_rhdr.Date_Of_Birth = null;
+                        }
+
+
+                        //Edit Request
+                        if (pr_btr.Equals("N"))
+                        {
+                            //FOR EDIT OF REQUEST
+                            headerTitle = "Modify/Cancel Request";
+                            dto_rhdr.Request_ID = hdr.fld_requestId;
+                            dto_rhdr.Request_Type = hdr.fld_requestTypeId;
+                            dto_rhdr.FROM_Location_Type = hdr.fld_FromlocationTypeId;
+                            dto_rhdr.FROM_Floor = hdr.fld_fromFloorNo;
+
+                            dto_rhdr.TO_Location_Type = hdr.fld_ToLocationTypeId;
+                            dto_rhdr.TO_Floor = hdr.fld_toFloorNo;
+
+                            fl_frflr = true;
+                            fl_frrm = true;
+
+                            fl_toflr = true;
+                            fl_torm = true;
+
+                            listrooms = await _roomService.GetAllRooms();
+
+                            listSelectedroomsFROM = listrooms;
+                            listSelectedroomsTO = listrooms;
+
+                            dto_rhdr.FROM_Room_Loc = hdr.fld_requestLocationFromId;
+                            dto_rhdr.TO_Room_Loc = hdr.fld_requestLocationToId;
+
+                            dto_rhdr.Request_Date = Convert.ToDateTime(hdr.fld_requestDateTime);
+                            dto_rhdr.Requested_By = hdr.fld_requestedBy;
+
+                            try
+                            {
+                                dto_rhdr.Pick_Date = Convert.ToDateTime(hdr.fld_pickdt);
+                            }
+                            catch (Exception ex)
+                            {
+                                dto_rhdr.Pick_Date = null;
+                            }
+
+                            try
+                            {
+                                //dto_rhdr.Pick_Time = new TimeSpan(Convert.ToInt16(DateTime.Now.ToString("HH")), Convert.ToInt16(DateTime.Now.ToString("mm")), Convert.ToInt16(DateTime.Now.ToString("ss")));
+                                dto_rhdr.Pick_Time = new TimeSpan(Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("HH")), Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("mm")), Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("ss")));
+                            }
+                            catch (Exception ex)
+                            {
+                                dto_rhdr.Pick_Time = null;
+                            }
+
+                        }
+                        //Back to room
+                        else if (pr_btr.Equals("Y"))
+                        {
+                            visibleCancel = false;
+                            headerTitle = "Back to Room Request";
+
+                            dto_rhdr.Request_Type = "RT-7";
+                            dto_rhdr.FROM_Location_Type = hdr.fld_ToLocationTypeId;
+                            dto_rhdr.FROM_Floor = hdr.fld_toFloorNo;
+
+                            dto_rhdr.TO_Location_Type = hdr.fld_FromlocationTypeId;
+                            dto_rhdr.TO_Floor = hdr.fld_fromFloorNo;
+
+                            fl_frflr = true;
+                            fl_frrm = true;
+
+                            fl_toflr = true;
+                            fl_torm = true;
+
+                            listrooms = await _roomService.GetAllRooms();
+
+                            listSelectedroomsFROM = listrooms;
+                            listSelectedroomsTO = listrooms;
+
+                            dto_rhdr.FROM_Room_Loc = hdr.fld_requestLocationToId;
+                            dto_rhdr.TO_Room_Loc = hdr.fld_requestLocationFromId;
+
+                            try
+                            {
+                                dto_rhdr.Pick_Date = DateTime.Now;
+                            }
+                            catch (Exception ex)
+                            {
+                                dto_rhdr.Pick_Date = null;
+                            }
+
+                            try
+                            {
+                                dto_rhdr.Pick_Time = new TimeSpan(Convert.ToInt16(DateTime.Now.ToString("HH")), Convert.ToInt16(DateTime.Now.ToString("mm")), Convert.ToInt16(DateTime.Now.ToString("ss")));
+                                //dto_rhdr.Pick_Time = new TimeSpan(Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("HH")), Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("mm")), Convert.ToInt16(Convert.ToDateTime(hdr.fld_pickdt).ToString("ss")));
+                            }
+                            catch (Exception ex)
+                            {
+                                dto_rhdr.Pick_Time = null;
+                            }
+
+                            dto_rhdr.Request_Date = DateTime.Now;
+                            dto_rhdr.Requested_By = user_created;
+                        }
+
+                        dto_rhdr.Remarks = hdr.fld_requestRemarks;
+
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    private async Task OnValidSubmit(string value)
+    {
+        try
+        {
+            _processing = true;
+            if (dto_rhdr.Requested_By == null || dto_rhdr.Requested_By == "")
+            {
+                Snackbar.Add("Please login to proceed the request.", Severity.Error);
+            }
+            else
+            {
+                if(dto_rhdr.PatientName.Length == 0 || dto_rhdr.FROM_Room_Loc.Length == 0 || dto_rhdr.TO_Room_Loc.Length == 0 || dto_rhdr.Request_Type.Length == 0 || dto_rhdr.Transport_Mode.Length == 0)
+                {
+                    Snackbar.Add("Please input the required fields.", Severity.Error);
+                }
+                else
+                {
+                    DateTime result1 = new DateTime();
+                    bool bldob = false;
+                    bldob = DateTime.TryParse(dto_rhdr.Date_Of_Birth.ToString(), out result1);
+
+                    var dttz = (TimeSpan)dto_rhdr.Pick_Time;
+                    DateTime dttimespan = new DateTime(dttz.Ticks);
+
+                    var dtpckup = (DateTime)dto_rhdr.Pick_Date;
+
+                    DateTime result2 = new DateTime();
+                    bool blpck = false;
+                    blpck = DateTime.TryParse(dtpckup.ToString("MM/dd/yyyy") + " " + dttimespan.ToString("hh:mm tt"), out result2);
+
+                    //Snackbar.Add("Timespan Value. " + dttimespan.ToString("hh:mm tt"), Severity.Info);
+
+                    if (bldob.Equals(true) && blpck.Equals(true))
+                    {
+                        //Console.WriteLine(dto_rhdr.PatientName);
+                        RequestHeaderDto rqhdr = new RequestHeaderDto();
+                        if (dto_rhdr.Request_ID == null || dto_rhdr.Request_ID.Equals("0"))
+                        {
+                            rqhdr.fld_requestId = "0";
+                        }
+                        else
+                        {
+                            rqhdr.fld_requestId = dto_rhdr.Request_ID;
+                        }
+
+                        rqhdr.fld_index = 0;
+                        rqhdr.fld_requestDateTime = DateTime.Now.ToString("MM/dd/yyyy hh:mm tt");
+                        rqhdr.fld_requestedBy = user_created;
+                        rqhdr.fld_accountNumber = dto_rhdr.Account_No;
+                        rqhdr.fld_requestTypeId = dto_rhdr.Request_Type;
+                        rqhdr.fld_requestTransportModeId = dto_rhdr.Transport_Mode;
+                        rqhdr.fld_requestLocationFromId = dto_rhdr.FROM_Room_Loc;
+                        rqhdr.fld_requestLocationToId = dto_rhdr.TO_Room_Loc;
+
+
+
+                        rqhdr.fld_requestRemarks = dto_rhdr.Remarks;
+
+                        try
+                        {
+                            if(rqhdr.fld_requestRemarks == null)
+                            {
+                                rqhdr.fld_requestRemarks = "";
+                            }
+                            else
+                            {
+                                rqhdr.fld_requestRemarks = rqhdr.fld_requestRemarks.Replace("\\", " OR ");
+
+                                rqhdr.fld_requestRemarks = rqhdr.fld_requestRemarks.Replace("/", " OR ");
+                            }
+
+                        }
+                        catch(Exception ex)
+                        {
+                            rqhdr.fld_requestRemarks = "";
+                        }
+
+
+                        rqhdr.fld_site = site;
+                        rqhdr.fld_FromlocationTypeId = dto_rhdr.FROM_Location_Type;
+                        rqhdr.fld_ToLocationTypeId = dto_rhdr.TO_Location_Type;
+                        rqhdr.fld_patientName = dto_rhdr.PatientName;
+                        try
+                        {
+                            rqhdr.fld_bday = dto_rhdr.Date_Of_Birth.ToString();
+                            rqhdr.fld_bday = Convert.ToDateTime(rqhdr.fld_bday).ToString("MM/dd/yyyy");
+                        }
+                        catch (Exception ex)
+                        {
+                            rqhdr.fld_bday = null;
+                        }
+
+
+                        rqhdr.fld_fromFloorNo = dto_rhdr.FROM_Floor;
+                        rqhdr.fld_toFloorNo = dto_rhdr.TO_Floor;
+                        rqhdr.fld_status = "REQUESTED";
+
+                        rqhdr.fld_assigned = "";
+                        rqhdr.fld_assigned_date = "";
+                        rqhdr.fld_arrived = "";
+                        rqhdr.fld_arrived_date = "";
+                        rqhdr.fld_arrived_ovreason = "";
+                        rqhdr.fld_handoff = "";
+                        rqhdr.fld_handoff_date = "";
+                        rqhdr.fld_handoff_ovreason = "";
+                        rqhdr.fld_twohand = "";
+                        rqhdr.fld_twohand_date = "";
+                        rqhdr.fld_twohand_ovreason = "";
+                        rqhdr.fld_transported = "";
+                        rqhdr.fld_transported_date = "";
+                        rqhdr.fld_transported_ovreason = "";
+                        rqhdr.fld_addon = "";
+                        rqhdr.fld_orderlyAvailable = "";
+                        rqhdr.fld_prio = "N";
+                        rqhdr.fld_modifyreason = "";
+                        rqhdr.fld_cancel = "";
+                        rqhdr.fld_cancel_date = "";
+                        rqhdr.fld_cancel_reason = "";
+                        rqhdr.fld_back = "";
+
+                        #region Update User Department Everytime insert (NOT EQUALS TO BACK TO ROOM)
+                        if(rqhdr.fld_requestTypeId != "RT-7")
+                        {
+                            if (user_role != EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN && user_role != EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF)
+                            {
+                                string temppruser = user_created;
+                                if (pr_accnum.Length > 0 && pr_loguser.Length > 0)
+                                {
+                                    temppruser = pr_loguser;
+                                    rqhdr.fld_requestedBy = pr_loguser;
+                                }
+
+                                List<LoginDto> listlogin = new List<LoginDto>();
+                                listlogin = await _loginService.GetListUsers(temppruser.Trim());
+                                try
+                                {
+                                    var userinfo = new LoginDto();
+                                    foreach (LoginDto userss in listlogin)
+                                    {
+                                        userinfo.user_fname = userss.user_fname;
+                                        userinfo.user_mname = userss.user_mname;
+                                        userinfo.user_lname = userss.user_lname;
+                                        userinfo.role = userss.role;
+                                        userinfo.username = userss.username.Trim();
+                                        userinfo.password = "";
+                                        userinfo.site = rqhdr.fld_site;
+                                    }
+
+                                    bool flagerrorsite = false;
+
+                                    if (userinfo.site == "0")
+                                    {
+                                        DialogOptions closeOnEscapeKey = new DialogOptions() { Position = DialogPosition.Center };
+                                        var dialogassignment = DialogService.Show<DialogSiteSelection>("Custom Options Dialog", closeOnEscapeKey);
+                                        var results = await dialogassignment.Result;
+
+                                        if (!results.Data.ToString().Equals("True"))
+                                        {
+                                            userinfo.site = results.Data.ToString();
+                                        }
+                                        else
+                                        {
+                                            flagerrorsite = true;
+                                        }
+
+                                    }
+
+                                    if (userinfo.role == null)
+                                    {
+                                        userinfo.role = "";
+                                    }
+                                    if (userinfo.role.Equals(EnumUserRole.USERADMIN) || userinfo.role.Equals(EnumUserRole.USERNORMAL))
+                                    {
+                                        user_role = userinfo.role;
+                                        await _localStorage.SetItemAsync("User", userinfo);
+                                        //await authenticationStateProvider.GetAuthenticationStateAsync();
+                                    }
+                                    else
+                                    {
+                                        Snackbar.Add(dto_rhdr.FROM_Floor, Severity.Success);
+                                        List<UserDto> listusertbl = new List<UserDto>();
+                                        if (rqhdr.fld_FromlocationTypeId.Equals("LT-1") || rqhdr.fld_FromlocationTypeId.Equals("LT-3"))
+                                        {
+                                            listusertbl = await _loginService.RetrieveandUpdateUser(temppruser, dto_rhdr.FROM_Floor);
+                                        }
+                                        else if (rqhdr.fld_FromlocationTypeId.Equals("LT-2") || rqhdr.fld_FromlocationTypeId.Equals("LT-4"))
+                                        {
+
+                                            string tempdeptz = "";
+                                            tempdeptz = listSelectedroomsFROM.Find(e => e.fld_locationTypeDetId == dto_rhdr.FROM_Room_Loc).fld_group_area;
+                                            listusertbl = await _loginService.RetrieveandUpdateUser(temppruser, tempdeptz);   
+                                        }
+
+                                        if (listusertbl.Count > 0)
+                                        {
+                                            foreach (UserDto user in listusertbl)
+                                            {
+                                                userinfo.role = user.fld_area;
+                                            }
+                                            user_role = userinfo.role;
+                                            await _localStorage.SetItemAsync("User", userinfo);
+                                            //await authenticationStateProvider.GetAuthenticationStateAsync();
+                                        }
+                                    }
+
+                                }
+                                catch (Exception ex)
+                                {
+                                    Snackbar.Add("Error exception 2 : " + ex.ToString(), Severity.Error);
+                                    Console.WriteLine("Error exception 2 : " + ex.ToString());
+                                }
+                            }
+                        }
+                        else
+                        {
+                            rqhdr.fld_requestedBy = dto_rhdr.Requested_By;
+                        }
+                        #endregion
+
+                        List<string> listpriocode = new List<string>();
+                        listpriocode = EnumUserRole.PRIOUSERSCODE.Split(":").ToList();
+                        foreach (string prio in listpriocode)
+                        {
+                            if (rqhdr.fld_requestLocationFromId.Equals(prio))
+                            {
+                                rqhdr.fld_prio = "Y";
+                            }
+                        }
+                        rqhdr.fld_pickdt = dtpckup.ToString("MM/dd/yyyy") + " " + dttimespan.ToString("hh:mm tt");
+                        if (value.Equals("Submit"))
+                        {
+                            var responseheaderz = await _reqHeadService.InsertRequestHeader(rqhdr);
+                            if(responseheaderz.Error)
+                            {
+                                Snackbar.Add("Request Failed. Request ID " + responseheaderz.Data.fld_requestId, Severity.Success);
+                                return;
+                            }
+                            Snackbar.Add("Request successfully saved. Request ID " + responseheaderz.Data.fld_requestId, Severity.Success);
+
+                            //FOR UNIT
+                            // await sendSignalRMessage(tempreqhead.fld_requestId, "REQUESTED",user_created, user_role,site);
+                            //FOR ADMIN
+                            //await sendSignalRMessage(tempreqhead.fld_requestId, "REQUESTED",user_created, EnumUserRole.USERADMIN,site);
+
+                            await sendNotif_Admin(EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN);
+                            await sendNotif_Admin(dto_rhdr.FROM_Floor);
+                            await sendOrderlyRequestDetails(responseheaderz.Data.fld_requestId, "REQUESTED", EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN, site);
+                            //await sendOrderlyRequestDetails(tempreqhead.fld_requestId,temprocess,EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF,site);
+                            await sendOrderlyRequestDetails(responseheaderz.Data.fld_requestId, "REQUESTED", dto_rhdr.FROM_Floor, site);
+                        }
+                        else if (value.Equals("Cancel Request"))
+                        {
+                            rqhdr.fld_status = "CANCELLED";
+                            rqhdr.fld_cancel = user_created;
+                            rqhdr.fld_cancel_date = DateTime.Now.ToString("MM/dd/yyyy hh:mm tt");
+                            rqhdr.fld_cancel_reason = dto_rhdr.Cancel_Reason;
+                            var responseheader = await _reqHeadService.UpdateRequest(rqhdr);
+                            Snackbar.Add("Request successfully cancelled.", Severity.Success);
+
+                            //FOR UNIT
+                            //await sendSignalRMessage(dto_rhdr.Request_ID, rqhdr.fld_status, user_created, user_role, site);
+                            //FOR ADMIN
+                            //await sendSignalRMessage(dto_rhdr.Request_ID, rqhdr.fld_status, user_created, EnumUserRole.USERADMIN, site);
+
+                            await sendNotif_Admin(EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN);
+                            await sendNotif_Admin(dto_rhdr.FROM_Floor);
+                            await sendOrderlyRequestDetails(rqhdr.fld_requestId, "REQUESTED", EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN, site);
+                            //await sendOrderlyRequestDetails(rqhdr.fld_requestId,temprocess,EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF,site);
+                            await sendOrderlyRequestDetails(rqhdr.fld_requestId, "REQUESTED", dto_rhdr.FROM_Floor, site);
+                        }
+
+                        //FOR UPDATE IF REQUEST IS BTR FROM MANAGE REQUEST
+                        if (headerTitle.Equals("Back to Room Request"))
+                        {
+                            var responseheader = await _reqHeadService.UpdateRequestHeaderSetBTR(rqhdr);
+                        }
+
+                        rqhdr = new RequestHeaderDto();
+
+                        if (user_role.Equals(EnumUserRole.USERADMIN) || user_role.Equals(EnumUserRole.USERNORMAL))
+                        {
+                            Navigation.NavigateTo("/dispreq/pending", forceLoad: true);
+                            //StateHasChanged();
+                        }
+                        else
+                        {
+                            Navigation.NavigateTo("/dispreq/pending:FROM", forceLoad: true);
+                            //StateHasChanged();
+                        }
+
+
+                        StateHasChanged();
+                    }
+                    else
+                    {
+                        Snackbar.Add("Please input the required fields.", Severity.Error);
+                    }
+                }
+
+
+            }
+
+
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add(ex.ToString(), Severity.Error);
+            _processing = false;
+        }
+        finally
+        {
+            _processing = false;
+            StateHasChanged();
+        }
+    }
+
+    public async Task sendNotif_Admin(string usertype)
+    {
+        try
+        {
+            if (usertype.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN))
+            {
+                var listreqheaders = await _notifService.GetAllRequestNotifHeaderPending(site);
+                int countnotif = 0;
+                int countreq = 0;
+                try
+                {
+                    if (listreqheaders.Count > 0)
+                    {
+                        countnotif = listreqheaders.Count();
+                        try
+                        {
+                            countreq = listreqheaders.FindAll(e => e.fld_status == "REQUESTED").Count();
+                        }
+                        catch (Exception ex)
+                        {
+                            countreq = 0;
+                        }
+                    }
+                    else
+                    {
+                        countnotif = 0;
+                        countreq = 0;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    countnotif = 0;
+                    countreq = 0;
+                }
+
+                await hubConnection.InvokeAsync("SendQueNotifications", countnotif.ToString(), countreq.ToString(), EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN);
+            }
+            else if (usertype.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF))
+            {
+                try
+                {
+                    var responseass = await _assignService.GetAssignmentAccToReferenceNo(dto_rhdr.Request_ID);
+                    var listassign = await _notifService.GetAllRequestAccToOrderlyAll(site);
+
+                    foreach (AssignmentDto tblass in responseass)
+                    {
+                        //assusers += getCompleteName(tblass.fld_userId) + ":";
+                        int countnotif = 0;
+                        countnotif = listassign.FindAll(e => e.fld_userId == tblass.fld_userId).Count();
+                        //assusers += (tblass.fld_userId) + delimeterchar;
+
+                        await hubConnection.InvokeAsync("SendQueNotifications", countnotif.ToString(), tblass.fld_userId, EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF);
+                    }
+
+                }
+                catch (Exception ex)
+                {
+
+                }
+            }
+            else
+            {
+                try
+                {
+                    var listreqheaders = await _notifService.GetAllRequestNotifHeaderPending(site);
+
+                    int countnotif = 0;
+                    if (listreqheaders.Count > 0)
+                    {
+                        countnotif = listreqheaders.FindAll(e => e.fld_fromFloorNo == dto_rhdr.FROM_Floor).Count();
+                        //BACK TO ROOM REQUEST FROM STATION
+                        countnotif += listreqheaders.FindAll(e => e.fld_toFloorNo == dto_rhdr.TO_Floor).FindAll(e => e.fld_requestTypeId == "RT-7").FindAll(e => e.fld_back == "Y").Count();
+                    }
+                    else
+                    {
+                        countnotif = 0;
+                    }
+
+                    await hubConnection.InvokeAsync("SendQueNotifications", countnotif.ToString(), dto_rhdr.FROM_Floor, dto_rhdr.FROM_Floor);
+                }
+                catch (Exception ex)
+                {
+
+                }
+            }
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    public async Task sendOrderlyRequestDetails(string request_id, string request_stat, string rcv_user, string site)
+    {
+        try
+        {
+            if (rcv_user.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF))
+            {
+                try
+                {
+                    var responseass = await _assignService.GetAssignmentAccToReferenceNo(dto_rhdr.Request_ID);
+                    foreach (AssignmentDto tblass in responseass)
+                    {
+                        await hubConnection.InvokeAsync("SendUpdatesRequest", request_id, request_stat, tblass.fld_userId, site);
+                    }
+
+                }
+                catch (Exception ex)
+                {
+
+                }
+            }
+            else
+            {
+                await hubConnection.InvokeAsync("SendUpdatesRequest", request_id, request_stat, rcv_user, site);
+            }
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    public async Task sendOrderlyUserRefresh(string user_code, string site)
+    {
+        try
+        {
+            await hubConnection.InvokeAsync("SendUserRefresh", user_code, site);
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+    private async Task OnValueChangedPatient(string newValue)
+    {
+        //dto_rhdr.PatientName = newValue;
+        try
+        {
+            flagErrorPatname = true;
+            List<string> tempvalz = new List<string>();
+            tempvalz = newValue.Split(", ").ToList();
+
+            if (tempvalz.Count == 0 || tempvalz.Count == 1)
+            {
+                //flagErrorPatname = false;
+                flagErrorPatname = true;
+            }
+            else
+            {
+                flagErrorPatname = false;
+            }
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            flagErrorPatname = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task OnValueChangedFromLoc(string newValue)
+    {
+        dto_rhdr.FROM_Floor = "";
+        dto_rhdr.FROM_Room_Loc = "";
+        if (newValue.Equals("LT-2") || newValue.Equals("LT-4"))
+        {
+            fl_frflr = true;
+            fl_frrm = false;
+
+            dto_rhdr.FROM_Location_Type = newValue;
+
+            listSelectedroomsFROM = new List<RoomsDto>();
+            listSelectedroomsFROM = await _roomService.GetAllRoomsAccToReferenceNum(newValue);
+
+            listSelectedroomsFROM = listSelectedroomsFROM.FindAll(e => e.fld_site == "0" || e.fld_site == site);
+            //listSelectedchhfloorsFROM = listchhfloors.Select(r=> ;
+            //Console.WriteLine(listSelectedroomsFROM.Count);
+            //Console.WriteLine("FROM Floor : " + dto_rhdr.FROM_Floor);
+
+            //newly added by daler to refresh the floors when selected
+            listSelectedchhfloorsFROM = new List<CHHFloorsDto>();
+        }
+        else
+        {
+            fl_frflr = false;
+            fl_frrm = true;
+
+            dto_rhdr.FROM_Location_Type = newValue;
+            // Perform some other actions
+
+            listSelectedchhfloorsFROM = new List<CHHFloorsDto>();
+            listSelectedchhfloorsFROM = await _chhFloorService.GetChhFloorAccRefNo(newValue);
+
+            listSelectedchhfloorsFROM = listSelectedchhfloorsFROM.FindAll(e => e.fld_site == "M" || e.fld_site == "0");
+            //listSelectedchhfloorsFROM = listchhfloors.Select(r=> ;
+            //Console.WriteLine("FROM Location : " + dto_rhdr.FROM_Location_Type);
+        }
+        StateHasChanged();
+
+    }
+
+    private async Task OnValueChangedToLoc(string newValue)
+    {
+        dto_rhdr.TO_Floor = "";
+        dto_rhdr.TO_Room_Loc = "";
+        if (newValue.Equals("LT-2") || newValue.Equals("LT-4"))
+        {
+            fl_toflr = true;
+            fl_torm = false;
+
+            dto_rhdr.TO_Location_Type = newValue;
+
+            listSelectedroomsTO = new List<RoomsDto>();
+            listSelectedroomsTO = await _roomService.GetAllRoomsAccToReferenceNum(newValue);
+            //listSelectedchhfloorsFROM = listchhfloors.Select(r=> ;
+            //Console.WriteLine(listSelectedroomsTO.Count);
+            //Console.WriteLine("FROM Floor : " + dto_rhdr.TO_Floor);
+
+            listSelectedroomsTO = listSelectedroomsTO.FindAll(e => e.fld_site == "M" || e.fld_site == "0");
+
+            listSelectedchhfloorsTO = new List<CHHFloorsDto>();
+        }
+        else
+        {
+            fl_toflr = false;
+            fl_torm = true;
+
+            dto_rhdr.TO_Location_Type = newValue;
+            // Perform some other actions
+
+            listSelectedchhfloorsTO = new List<CHHFloorsDto>();
+            listSelectedchhfloorsTO = await _chhFloorService.GetChhFloorAccRefNo(newValue);
+
+            listSelectedchhfloorsTO = listSelectedchhfloorsTO.FindAll(e => e.fld_site == "M" || e.fld_site == "0");
+            //listSelectedchhfloorsFROM = listchhfloors.Select(r=> ;
+            //Console.WriteLine("TO Location : " + dto_rhdr.TO_Location_Type);
+        }
+
+
+    }
+
+    private async Task OnValueChangedFromFloor(string newValue)
+    {
+
+        if (newValue.Length > 0)
+        {
+            dto_rhdr.FROM_Room_Loc = "";
+            fl_frrm = false;
+            dto_rhdr.FROM_Floor = newValue;
+            // Perform some other actions
+
+            listSelectedroomsFROM = new List<RoomsDto>();
+            listSelectedroomsFROM = await _roomService.GetAllRoomsAccToID(newValue);
+
+            listSelectedroomsFROM = listSelectedroomsFROM.FindAll(e => e.fld_site == "M" || e.fld_site == "0");
+            //listSelectedchhfloorsFROM = listchhfloors.Select(r=> ;
+            //Console.WriteLine(listSelectedroomsFROM.Count);
+            //Console.WriteLine("FROM Floor : " + dto_rhdr.FROM_Floor);
+        }
+
+    }
+
+    private async Task OnValueChangedToFloor(string newValue)
+    {
+        if (newValue.Length > 0)
+        {
+            dto_rhdr.TO_Room_Loc = "";
+            fl_torm = false;
+            dto_rhdr.TO_Floor = newValue;
+            // Perform some other actions
+
+            listSelectedroomsTO = new List<RoomsDto>();
+            listSelectedroomsTO = await _roomService.GetAllRoomsAccToID(newValue);
+
+            listSelectedroomsTO = listSelectedroomsTO.FindAll(e => e.fld_site == "M" || e.fld_site == "0");
+            //listSelectedchhfloorsFROM = listchhfloors.Select(r=> ;
+            //Console.WriteLine(listSelectedroomsTO.Count);
+            //Console.WriteLine("FROM Floor : " + dto_rhdr.TO_Floor);
+        }
+
+
+    }
+
+    async Task OpenDialogCancel()
+    {
+        try
+        {
+            DialogOptions closeOnEscapeKey = new DialogOptions() { Position = DialogPosition.Center };
+
+
+
+            var dialogcancel = DialogService.Show<DialogCancel>("Custom Options Dialog", closeOnEscapeKey);
+            var results = await dialogcancel.Result;
+            Console.WriteLine("Result from dialog --- " + results.Data.ToString());
+            if (!results.Data.ToString().Equals("True"))
+            {
+                dto_rhdr.Cancel_Reason = results.Data.ToString();
+                //dto_rhdr.Hand_off_Date = DateTime.Now;
+                await OnValidSubmit(btnCancelText);
+            }
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+    }
+
+    private async Task clickCancelBtn()
+    {
+        await OpenDialogCancel();
+    }
+
+
+}

@@ -1,0 +1,778 @@
+﻿@using Microsoft.AspNetCore.Http.Connections
+@using OMS_WASM.DTO
+@using OMS_WASM.Enum
+@using OMS_WASM.Pages.Dialog
+@using OMS_WASM.Services
+@using OMS_WASM.Services.Notification
+@using OMS_WASM.Services.ProfilePic
+@using OMS_WASM.Services.RequestHeader
+@using Microsoft.AspNetCore.SignalR.Client
+@inject INotificationService _notifService
+@inject IRequestHeaderService _reqService
+@inject LocalAuthenticationStateProvider authenticationStateProvider
+@inherits LayoutComponentBase
+@inject IOfflineCounter service
+@inject IProfilePicService _profileService
+@inject OMS_WASM.SignalRHttpClient _httpClient
+<MudThemeProvider Theme="_currentTheme" />
+<MudDialogProvider FullWidth="true"
+                   MaxWidth="MaxWidth.ExtraSmall"
+                   CloseButton="true"
+                   BackdropClick="true"
+                   NoHeader="true"
+                   Position="DialogPosition.Center" />
+<MudSnackbarProvider />
+<MudPopoverProvider />
+<MudLayout RightToLeft="@_rightToLeft">
+    <MudAppBar Elevation="25" Style="background-color:#275228">
+        <MudIconButton Icon="@Icons.Material.Filled.Menu" Style="color:white" Edge="Edge.Start" OnClick="@((e) => DrawerToggle())" />
+        <MudHidden Breakpoint="Breakpoint.SmAndUp" Invert="true">
+            @if (user_site == "M")
+            {
+                <MudText Typo="Typo.h5" Class="mudblazor-appbar-brand-text">OMS (Mandaue)</MudText>
+            }
+            else if (user_site == "C")
+            {
+                <MudText Typo="Typo.h5" Class="mudblazor-appbar-brand-text">OMS (Cebu)</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.h5" Class="mudblazor-appbar-brand-text">OMS</MudText>
+            }
+
+        </MudHidden>
+        <MudHidden Breakpoint="Breakpoint.Xs" Invert="true">
+            @if (user_site == "M")
+            {
+                <MudText Typo="Typo.h5" Class="mudblazor-appbar-brand-text">OMS (M)</MudText>
+            }
+            else if (user_site == "C")
+            {
+                <MudText Typo="Typo.h5" Class="mudblazor-appbar-brand-text">OMS (C)</MudText>
+            }
+            else
+            {
+                <MudText Typo="Typo.h5" Class="mudblazor-appbar-brand-text">OMS</MudText>
+            }
+        </MudHidden>
+        <MudSpacer />
+
+        @if (username != null && username != "")
+        {
+            @if (role == EnumUserRole.USERADMIN || role == EnumUserRole.USERNORMAL)
+            {
+                <MudTooltip Text="Pending Offline Request">
+                    @if (service.counter == null || service.counter == 0)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.PermDeviceInformation" Style=@CHHBGColors.Primary_1_bg_and_forecolor />
+                    }
+                    else
+                    {
+                        <MudBadge Content="@service.counter" Color="Color.Error" Overlap="true" Class="mx-6 my-4">
+                            <MudIcon Icon="@Icons.Material.Filled.PermDeviceInformation" Style=@CHHBGColors.Primary_1_bg_and_forecolor @onclick="HandeClicKCreateReq" />
+                        </MudBadge>
+                    }
+
+                </MudTooltip>
+            }
+            <MudTooltip Text="Pending Task">
+                @if (countnotif == 0)
+                {
+                    <MudIconButton Icon="@Icons.Material.Filled.Notifications" Style=@CHHBGColors.Primary_1_bg_and_forecolor />
+                }
+                else
+                {
+                    <MudBadge Content="@countnotif" Color="Color.Error" Overlap="true" Class="mx-6 my-4">
+                        <MudIcon Icon="@Icons.Material.Filled.Notifications" Style=@CHHBGColors.Primary_1_bg_and_forecolor @onclick="(() => HandeClicK(navfrom))" />
+                    </MudBadge>
+                }
+            </MudTooltip>
+            @if (role == EnumUserRole.USERADMIN)
+            {
+                <MudTooltip Text="Unassigned Request">
+                    @if (countreq == 0)
+                    {
+                        <MudIconButton Icon="@Icons.Material.Filled.CreateNewFolder" Style=@CHHBGColors.Primary_1_bg_and_forecolor/>
+                    }
+                    else
+                    {
+                        <MudBadge Content="@countreq" Color="Color.Error" Overlap="true" Class="mx-6 my-4">
+                            <MudIcon Icon="@Icons.Material.Filled.CreateNewFolder" Style=@CHHBGColors.Primary_1_bg_and_forecolor @onclick="HandeClicKCreateReq" />
+                        </MudBadge>
+                    }
+
+                </MudTooltip>
+            }
+            <MudMenu Dense="true">
+                <ActivatorContent>
+                    @if (imagePngDataURL == null || imagePngDataURL == "")
+                    {
+                        <MudAvatar>
+                            <MudImage Src="images/blankimages.jpg" Style="width:55px;"></MudImage>
+                        </MudAvatar>                       
+                    }
+                    else
+                    {
+                        <MudAvatar>
+                            <MudImage Src="@imagePngDataURL" Style="width:55px;"></MudImage>
+                        </MudAvatar>
+                    }
+
+                </ActivatorContent>
+                <ChildContent>
+                    <div class="px-2">
+                        <MudCard>
+                            <MudCardHeader>
+                                <CardHeaderAvatar>
+                                    @if (imagePngDataURL == "")
+                                    {
+                                        <MudAvatar @onclick="DoubleClickProfilePic" Size="Size.Medium">
+                                            <MudImage Src="images/blankimages.jpg" Style="width:55px;cursor: pointer;"></MudImage>
+                                        </MudAvatar>
+                                    }
+                                    else
+                                    {
+                                        <MudAvatar @onclick="DoubleClickProfilePic" Size="Size.Medium">
+                                            <MudImage Src="@imagePngDataURL" Style="width:55px; cursor: pointer;"></MudImage>
+                                        </MudAvatar>
+                                    }
+                                </CardHeaderAvatar>
+                                <CardHeaderContent>
+                                    <MudText Typo="Typo.body2"><strong>@realname</strong></MudText>
+                                    <MudText Typo="Typo.caption">@role - (@user_site) @EnumUserRole.VERSION_NUMBER</MudText>
+                                </CardHeaderContent>
+                            </MudCardHeader>
+                        </MudCard>
+                    </div>
+
+                    @if (role == EnumUserRole.USERADMIN)
+                    {
+                        <MudMenuItem OnClick="OpenViewOrderlyStaffDialog">
+                            <MudIcon Class="mr-4" Icon="@Icons.Material.Filled.ManageAccounts" />View Orderly Staff
+                        </MudMenuItem>
+                        <MudMenuItem OnClick="OpenManageOrderlyDialog">
+                            <MudIcon Class="mr-4" Icon="@Icons.Material.Filled.ManageAccounts" />Manage Staff
+                        </MudMenuItem>
+                        <MudMenuItem OnClick="LogoutButton">
+                            <MudIcon Class="mr-4" Icon="@Icons.Material.Filled.Logout" />Sign Out
+                        </MudMenuItem>
+                    }
+                    else
+                    {
+                        <MudMenuItem OnClick="OpenViewOrderlyStaffDialog" Class="mt-3">
+                            <MudIcon Class="mr-4" Icon="@Icons.Material.Filled.ManageAccounts" />View Orderly Staff
+                        </MudMenuItem>
+                        <MudMenuItem Class="mt-3" OnClick="LogoutButton">
+                            <MudIcon Class="mr-4" Icon="@Icons.Material.Filled.Logout" />Sign Out
+                        </MudMenuItem>
+                    }
+                </ChildContent>
+            </MudMenu>
+
+        }
+    </MudAppBar>
+
+    <MudDrawer @bind-Open=_drawerOpen Elevation="25" Class="mudblazor-appbar-band">
+        <img src="images/CHH-Logo-circle.png" alt="chh-logo" class="align-center img-fluid" width="500" style='width: 30%; margin-left: auto; margin-right: auto;' />
+@*         <MudDrawerHeader Class="mudblazor-brand" LinkToIndex="true">
+        </MudDrawerHeader> *@
+        <NavMenu />
+    </MudDrawer>
+    <MudMainContent Class="mudblazor-main-content">
+        <MudContainer MaxWidth="MaxWidth.Large">
+            @Body
+        </MudContainer>
+
+        <MudScrollToTop TopOffset="400">
+            <MudFab StartIcon="@Icons.Material.Filled.KeyboardArrowUp" Style=@CHHBGColors.Primary_1_bg_and_forecolor />
+        </MudScrollToTop>
+    </MudMainContent>
+
+</MudLayout>
+
+@* <UpdateAvailableDetector /> *@
+@code{
+    LoginDto login = new LoginDto();
+    public string fullname { get; set; } = "";
+    public string flet { get; set; } = "";
+    public string realname { get; set; } = "";
+    List<RequestHeaderDto> reqlist = new List<RequestHeaderDto>();
+    public string username { get; set; } = "";
+    public string role { get; set; } = "";
+    public int countnotif { get; set; } = 0;
+    public int countreq { get; set; } = 0;
+    public string user_site { get; set; }
+    private HubConnection hubConnection;
+
+    private bool _drawerOpen = false;
+    private bool _rightToLeft = false;
+    private string searchValue = string.Empty;
+
+    private string navfrom = "FROM";
+    string imagePngDataURL = "";
+
+    protected async override Task OnInitializedAsync()
+    {
+        try
+        {
+            try
+            {
+                login = await _localStorage.GetItemAsync<LoginDto>("User");
+                fullname = login.user_fname + " " + login.user_lname;
+                realname = login.user_fname + " " + login.user_lname;
+                flet = login.user_fname.First().ToString();
+                role = login.role;
+                username = login.username;
+                fullname += "\n(" + role + ")";
+                user_site = login.site;
+
+            }
+            catch (Exception ex)
+            {
+
+            }
+            if (role.Length > 0 && role != null)
+            {
+                await connectSignalR();
+                await sendNotif_Admin(role);
+            }
+            await LoadImageFromByteArray();
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+    }
+
+    public async Task connectSignalR()
+    {
+        try
+        {
+            //Console.WriteLine("HEHE : " + Navigation.ToAbsoluteUri("/broadcastHub"));
+            hubConnection = new HubConnectionBuilder() { }
+           .WithUrl(Navigation.ToAbsoluteUri(_httpClient.BaseAddress.ToString()), options =>
+           {
+               options.Transports = HttpTransportType.LongPolling;
+           })
+           .WithAutomaticReconnect()
+           .Build();
+            // hubConnection = new HubConnectionBuilder().WithUrl(Navigation.ToAbsoluteUri("/BroadcastHub")).WithAutomaticReconnect().Build();
+            // if (hubConnection.State != HubConnectionState.Connected)
+            // {
+            //     await hubConnection.StartAsync();
+            // }
+
+            hubConnection.On<string, string>("ReceiveMessageQueNotifications", (pendingnotif, pendingreqstat) =>
+            {
+
+                CallNotifHeader(pendingnotif, pendingreqstat);
+            });
+
+            try
+            {
+                hubConnection.On<string, string>("ReceiveUserRefresh", (userz, site) =>
+                {
+
+                    CallUserRefresh(userz, site);
+                });
+            }
+            catch (Exception ex)
+            {
+
+            }
+
+
+            await hubConnection.StartAsync();
+            await hubConnection.InvokeAsync("AddToQueGroup", role);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("Error Connecting : " + ex.ToString());
+        }
+    }
+
+    private void HandeClicK(string indicator)
+    {
+        if (role.Equals("ORDERLYADMIN") || role.Equals("ORDERLY"))
+        {
+            Navigation.NavigateTo("dispreq/pending", true);
+            StateHasChanged();
+        }
+        else
+        {
+            Navigation.NavigateTo("dispreq/pending:" + indicator, true);
+            StateHasChanged();
+        }
+    }
+
+    private void HandeClicKCreateReq()
+    {
+        if (role.Equals("ORDERLYADMIN") || role.Equals("ORDERLY"))
+        {
+            Navigation.NavigateTo("dispreq/pending:from:REQUESTED", true);
+            StateHasChanged();
+        }
+    }
+
+    private void CallNotifHeader(string pendingnotif, string pendingreqstat)
+    {
+        Task.Run(async () =>
+        {
+            await LoadNotifHeader(pendingnotif, pendingreqstat);
+        });
+    }
+
+    private void CallUserRefresh(string userz, string site)
+    {
+        if (userz.Equals(username) && site.Equals(user_site))
+        {
+            Task.Run(async () =>
+            {
+
+                StateHasChanged();
+            });
+        }
+
+    }
+
+    protected async Task LoadNotifHeader(string pendingnotif, string pendingreqstat)
+    {
+        try
+        {
+            if (role.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN))
+            {
+                try
+                {
+                    countnotif = Convert.ToInt16(pendingnotif);
+                }
+                catch (Exception ex)
+                {
+                    countnotif = 0;
+                }
+                try
+                {
+                    countreq = Convert.ToInt16(pendingreqstat);
+                }
+                catch (Exception ex)
+                {
+                    countreq = 0;
+                }
+
+                StateHasChanged();
+            }
+            else if (role.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF))
+            {
+                Console.WriteLine("Orderly Staff ::: " + pendingnotif + "---" + pendingreqstat);
+                if (pendingreqstat.Equals(username))
+                {
+                    try
+                    {
+                        countnotif = Convert.ToInt16(pendingnotif);
+                        //Console.WriteLine("Count Notif Orderly ::: " + countnotif);
+                    }
+                    catch (Exception ex)
+                    {
+                        countnotif = 0;
+                        //Console.WriteLine("Count Notif Orderly ::: " + ex.ToString());
+                    }
+                }
+
+                StateHasChanged();
+            }
+            else
+            {
+                if (pendingreqstat.Equals(role))
+                {
+                    try
+                    {
+                        countnotif = Convert.ToInt16(pendingnotif);
+                    }
+                    catch (Exception)
+                    {
+                        countnotif = 0;
+                    }
+                }
+                StateHasChanged();
+            }
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+    private async Task LoadImageFromByteArray()
+    {
+        try
+        {
+            var filebytez = await _profileService.LoadImage(username);
+
+            //var imageSrc = Convert.ToBase64String(filebytez.FileByteArray);
+            //imagePngDataURL = string.Format("data:" + filebytez.ContentType + ";base64,{0}", imageSrc);
+
+            imagePngDataURL = filebytez.Base64string ?? "";
+            StateHasChanged();
+        }
+        catch (Exception ex)
+        {
+
+        }
+
+    }
+    private async Task DoubleClickProfilePic()
+    {
+        try
+        {
+            bool? mboxresult = await DialogService.ShowMessageBox("Change profile picture", "Are you sure to update your profile picture?", noText: "NO", yesText: "YES");
+            if (mboxresult.Equals(true))
+            {
+                //Snackbar.Add("Thanks for visiting orderly : ", Severity.Success);
+                DialogOptions closeOnEscapeKey = new DialogOptions() { Position = DialogPosition.Center };
+
+                var dialogcancel = DialogService.Show<DialogProfilePic>("Custom Options Dialog", closeOnEscapeKey);
+                var results = await dialogcancel.Result;
+                if (!results.Data.ToString().Equals("True"))
+                {
+                    //Navigation.NavigateTo("/", forceLoad: true);
+                    await LoadImageFromByteArray();
+                }
+                else
+                {
+                    //Navigation.NavigateTo("/", forceLoad: true);
+                    await LoadImageFromByteArray();
+                }
+            }
+            else
+            {
+
+            }
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+    public async Task sendNotif_Admin(string usertype)
+    {
+        try
+        {
+            //await authenticationStateProvider.GetAuthenticationStateAsync();
+            if (usertype.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN))
+            {                
+                var listreqheaders = await _notifService.GetAllRequestNotifHeaderPending(user_site);
+                int countnotif = 0;
+                int countreq = 0;
+                try
+                {
+                    if (listreqheaders.Count > 0)
+                    {
+                        countnotif = listreqheaders.Count();
+                        try
+                        {
+                            countreq = listreqheaders.FindAll(e => e.fld_status == "REQUESTED").Count();
+                            reqlist = listreqheaders.FindAll(e => e.fld_status == "REQUESTED");
+                        }
+                        catch (Exception ex)
+                        {
+                            countreq = 0;
+                        }
+                    }
+                    else
+                    {
+                        countnotif = 0;
+                        countreq = 0;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    countnotif = 0;
+                    countreq = 0;
+                }
+                //await hubConnection.StartAsync();
+                await hubConnection.InvokeAsync("SendQueNotifications", countnotif.ToString(), countreq.ToString(), EnumUserRole.NOTIF_SIGNALR_ORDERLY_ADMIN);
+            }
+            else if (usertype.Equals(EnumUserRole.NOTIF_SIGNALR_ORDERLY_STAFF))
+            {
+                try
+                {
+                    var listassign = await _notifService.GetAllRequestAccToOrderlyAll(user_site);
+                    countnotif = listassign.FindAll(e => e.fld_userId == username).Count();
+                }
+                catch (Exception ex)
+                {
+                    countnotif = 0;
+                }
+            }
+            else
+            {
+                try
+                {
+                    var data = await _reqService.GetAllPendingUnitStation(role, "FROM", user_site);
+
+                    countnotif = data.Count;
+                }
+                catch (Exception ex)
+                {
+                    countnotif = 0;
+                }                
+            }
+            StateHasChanged();
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    private void CallLoadDataNotifications(string reqzid, string reqzstat, string user, string userrole, string site)
+    {
+        Task.Run(async () =>
+        {
+            await LoadDataNotifications(reqzid, reqzstat, user, userrole, site);
+        });
+    }
+
+    protected async Task LoadDataNotifications(string reqzid, string reqzstat, string user, string userrole, string site)
+    {
+        try
+        {
+            if (user_site == site)
+            {
+                if (userrole == EnumUserRole.USERNORMAL && userrole == role)
+                {
+                    if (user == username)
+                    {
+                        user = user.Trim();
+                        var listassign = await _notifService.GetAllRequestAccToOrderlyAll(site);
+
+                        if (listassign.Count > 0)
+                        {
+                            countnotif = listassign.FindAll(e => e.fld_userId == username).Count();
+                        }
+                        else
+                        {
+                            countnotif = 0;
+                        }
+
+                    }
+                }
+                else if (userrole == EnumUserRole.USERADMIN && userrole == role)
+                {
+                    var listreqheaders = await _notifService.GetAllRequestNotifHeaderPending(site);
+
+                    if (listreqheaders.Count > 0)
+                    {
+                        countnotif = listreqheaders.Count();
+                    }
+                    else
+                    {
+                        countnotif = 0;
+                    }
+
+                    try
+                    {
+                        countreq = listreqheaders.FindAll(e => e.fld_status == "REQUESTED").Count();
+                        reqlist = listreqheaders.FindAll(e => e.fld_status == "REQUESTED");
+                    }
+                    catch (Exception ex)
+                    {
+                        countreq = 0;
+                    }
+
+                }
+                else
+                {
+                    if (userrole == role && userrole.Length > 0)
+                    {
+                        try
+                        {
+                            var data = await _reqService.GetAllPendingUnitStation(role, "FROM", user_site);
+
+                            countnotif = data.Count;
+                        }
+                        catch (Exception ex)
+                        {
+                            countnotif = 0;
+                        }
+
+                    }
+                }
+
+                if (reqzstat.Equals("REQUESTED"))
+                {
+                    Snackbar.Add("New Request from " + userrole, Severity.Info);
+                    Console.Beep();
+                }
+                else if (reqzstat.Equals("ASSIGNED") && userrole == EnumUserRole.USERNORMAL)
+                {
+                    Snackbar.Add("Request ID " + reqzid + " was assigned", Severity.Info);
+                }
+                else if (reqzid != null)
+                {
+
+                }
+                else
+                {
+                    Snackbar.Add("Request ID " + reqzid + " Status : " + reqzstat, Severity.Info);
+                }
+            }
+
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+
+    }
+
+    private void DrawerToggle()
+    {
+        _drawerOpen = !_drawerOpen;
+        //_drawerOpen = true;
+    }
+
+
+    protected override void OnInitialized()
+    {
+        _currentTheme = _defaultTheme;
+    }
+
+    public async Task LogoutButton()
+    {
+        try
+        {
+            if (fullname.Length > 0)
+            {
+                bool? mboxresult = await DialogService.ShowMessageBox("Logout", "Are you sure you want to logout?", noText: "NO", yesText: "YES");
+                if (mboxresult.Equals(true))
+                {
+                    StateHasChanged();
+                    countnotif = 0;
+                    await _localStorage.ClearAsync();
+                    Navigation.NavigateTo("/loginpage", forceLoad: true);
+                    Snackbar.Add("Thanks for visiting orderly : " + fullname, Severity.Success);
+                }
+                else
+                {
+
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine(ex.ToString());
+        }
+
+        //Navigation.NavigateTo("/loginpage");
+    }
+
+    public async Task clickProfile()
+    {
+        try
+        {
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    #region Theme
+
+    private void DarkMode()
+    {
+        try
+        {
+            if (fullname.Length > 0)
+            {
+
+            }
+        }
+        catch (Exception ex)
+        {
+
+        }
+        if (_currentTheme == _defaultTheme)
+        {
+            _currentTheme = _darkTheme;
+        }
+        else
+        {
+            _currentTheme = _defaultTheme;
+        }
+    }
+
+    private MudTheme _currentTheme = new MudTheme();
+    private readonly MudTheme _defaultTheme =
+        new MudTheme()
+            {
+                PaletteLight = new PaletteLight()
+                {
+                    Black = "#272c34"
+                }
+            };
+    private readonly MudTheme _darkTheme =
+        new MudTheme()
+            {
+                PaletteDark = new PaletteDark()
+                {
+                    Black = "#27272f",
+                    Background = "#32333d",
+                    BackgroundGray = "#27272f",
+                    Surface = "#373740",
+                    DrawerBackground = "#27272f",
+                    DrawerText = "rgba(255,255,255, 0.50)",
+                    AppbarBackground = "#27272f",
+                    AppbarText = "rgba(255,255,255, 0.70)",
+                    TextPrimary = "rgba(255,255,255, 0.70)",
+                    TextSecondary = "rgba(255,255,255, 0.50)",
+                    ActionDefault = "#adadb1",
+                    ActionDisabled = "rgba(255,255,255, 0.26)",
+                    ActionDisabledBackground = "rgba(255,255,255, 0.12)",
+                    DrawerIcon = "rgba(255,255,255, 0.50)"
+                }
+            };
+
+    #endregion
+
+    async Task OpenManageOrderlyDialog()
+    {
+        try
+        {
+            DialogOptions closeOnEscapeKey = new DialogOptions() { Position = DialogPosition.Center };
+            var dialogassignment = DialogService.Show<DialogManageOrderly>("Custom Options Dialog", closeOnEscapeKey);
+            var results = await dialogassignment.Result;
+            if (!results.Data.ToString().Equals("True"))
+            {
+
+            }
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+    async Task OpenViewOrderlyStaffDialog()
+    {
+        try
+        {
+            DialogOptions closeOnEscapeKey = new DialogOptions() { Position = DialogPosition.Center };
+            var dialogassignment = DialogService.Show<DialogAssOrderly>("Assigned Orderly", closeOnEscapeKey);
+            var results = await dialogassignment.Result;
+            if (!results.Data.ToString().Equals("True"))
+            {
+
+            }
+
+        }
+        catch (Exception ex)
+        {
+
+        }
+    }
+
+}

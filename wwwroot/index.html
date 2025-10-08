@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OMS V3</title>
+    <base href="/" />
+    <link rel="stylesheet" href="css/bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="css/app.css" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link href="OMS_WASM.styles.css" rel="stylesheet" />
+    <link href="manifest.webmanifest" rel="manifest" />
+    <link rel="apple-touch-icon" sizes="512x512" href="icon-512.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="icon-192.png" />
+    <link href="_content/MudBlazor/MudBlazor.min.css" rel="stylesheet" />
+    <link href="css/loading.css" rel="stylesheet"/>
+</head>
+
+<body>
+    <div id="app">
+        <div style="position:absolute; top:30vh; width:100%; text-align:center">
+            <div style="display:flex; gap:10px; justify-content:center; align-items:center">
+                <div class="loader" role="status" aria-live="polite" aria-label="Loading, please wait">
+                    <!-- Accessible, stylized wheelchair user -->
+                    <svg viewBox="0 0 120 120" aria-hidden="true">
+                        <!-- ground track -->
+                        <path class="track" d="M10 100 H110" />
+
+                        <!-- rear wheel (big) -->
+                        <g class="wheel">
+                            <circle class="stroke" cx="56" cy="68" r="22" />
+                            <path class="stroke" d="M56 46 V90" />
+                            <path class="stroke" d="M34 68 H78" />
+                            <path class="stroke" d="M41 55 L71 81" />
+                            <path class="stroke" d="M41 81 L71 55" />
+                        </g>
+
+                        <!-- chair & person -->
+                        <g class="chair stroke">
+                            <!-- chair frame -->
+                            <path d="M60 45 L76 52 L80 72" />
+                            <path d="M60 60 H80" />
+                            <!-- front caster -->
+                            <g class="front-wheel">
+                                <circle cx="78" cy="72" r="6" />
+                            </g>
+                        </g>
+
+                        <g class="person">
+                            <!-- head -->
+                            <circle class="stroke" cx="54" cy="30" r="7" />
+                            <!-- torso -->
+                            <path class="stroke" d="M54 37 L60 49" />
+                            <!-- arm pushing wheel -->
+                            <path class="stroke cap" d="M60 49 L66 56" />
+                            <!-- legs -->
+                            <path class="stroke" d="M60 49 L70 60" />
+                            <path class="stroke" d="M60 49 L72 50" />
+                        </g>
+                    </svg>
+
+                    <div class="text" aria-hidden="true">Please wait…</div>
+                </div>
+                <!--<div class="preloader">
+        <svg class="cart" role="img" aria-label="Shopping cart line animation" viewBox="0 0 128 128" width="128px" height="128px" xmlns="http://www.w3.org/2000/svg">
+            <g fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="8">
+                <g class="cart__track" stroke="hsla(0,10%,10%,0.1)">
+                    <polyline points="4,4 21,4 26,22 124,22 112,64 35,64 39,80 106,80" />
+                    <circle cx="43" cy="111" r="13" />
+                    <circle cx="102" cy="111" r="13" />
+                </g>
+                <g class="cart__lines" stroke="currentColor">
+                    <polyline class="cart__top" points="4,4 21,4 26,22 124,22 112,64 35,64 39,80 106,80" stroke-dasharray="338 338" stroke-dashoffset="-338" />
+                    <g class="cart__wheel1" transform="rotate(-90,43,111)">
+                        <circle class="cart__wheel-stroke" cx="43" cy="111" r="13" stroke-dasharray="81.68 81.68" stroke-dashoffset="81.68" />
+                    </g>
+                    <g class="cart__wheel2" transform="rotate(90,102,111)">
+                        <circle class="cart__wheel-stroke" cx="102" cy="111" r="13" stroke-dasharray="81.68 81.68" stroke-dashoffset="81.68" />
+                    </g>
+                </g>
+            </g>
+        </svg>
+        <div class="preloader__text">
+            <p class="preloader__msg">  Please wait…</p>
+            <p class="preloader__msg preloader__msg--last">This is taking long. Something’s wrong.</p>
+        </div>
+    </div>-->
+            </div>
+        </div>        
+        <!--<svg class="loading-progress">
+        <circle r="40%" cx="50%" cy="50%" />
+        <circle r="40%" cx="50%" cy="50%" />
+    </svg>
+    <div class="loading-progress-text"></div>-->
+    </div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="" class="reload">Reload</a>
+        <a class="dismiss">🗙</a>
+    </div>
+
+    <script src="_content/Sve.Blazor.InfiniteScroll/js/Observer.js"></script>
+    <script src="_framework/blazor.webassembly.js" autostart="false"></script>
+    <script>
+        if (window.location.hostname.includes("localhost")) {
+            Blazor.start({
+                environment: "Development"
+            });
+        }
+        else if (window.location.hostname.includes("dev-mmis")) {
+            Blazor.start({
+                environment: "UAT"
+            });
+        }
+        else
+        {
+            Blazor.start({
+                environment: "Production"
+            });
+        }
+    </script>
+    <script>navigator.serviceWorker.register('service-worker.js');</script>
+    <!--<script src="_content/BlazorBarcodeScanner.ZXing.JS/zxingjs.index.min.js"></script>
+    <script src="_content/BlazorBarcodeScanner.ZXing.JS/BlazorBarcodeScanner.js"></script>-->
+    <script src="_content/MudBlazor/MudBlazor.min.js"></script>
+
+</body>
+
+</html>
